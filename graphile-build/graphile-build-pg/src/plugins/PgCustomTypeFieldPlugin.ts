@@ -1140,8 +1140,10 @@ function modFields(
     ) {
       return fields;
     }
-    // TODO: remove this and fix issue where computed columns are not added to polymorphic types
-    return fields;
+    // TODO: remove this and fix issue where computed columns are not added to `mode:relational` polymorphic types
+    if (pgPolymorphism.mode === "relational") {
+      return fields;
+    }
   } else {
     if (!(isPgClassType && pgCodec) && !isRootQuery && !isRootMutation) {
       return fields;

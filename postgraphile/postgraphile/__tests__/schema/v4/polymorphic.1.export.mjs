@@ -4186,6 +4186,7 @@ function findTypeNameMatch(specifier) {
   }
   return null;
 }
+const totalCountConnectionPlan = $connection => $connection.cloneSubplanWithoutPagination("aggregate").singleAsRecord().select(sql`count(*)`, TYPES.bigint, false);
 function toString(value) {
   return "" + value;
 }
@@ -4246,7 +4247,6 @@ const applyConnectionLimitToTypes = ($parent, $connection, fieldArgs) => {
     $union.apply(lambda($ltt, limitToTypes));
   }
 };
-const totalCountConnectionPlan = $connection => $connection.cloneSubplanWithoutPagination("aggregate").singleAsRecord().select(sql`count(*)`, TYPES.bigint, false);
 const LogEntry_organizationIdPlan = $record => {
   return $record.get("organization_id");
 };
@@ -6121,6 +6121,28 @@ interface SingleTableItem implements Node {
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
   """
   nodeId: ID!
+  meaningOfLife: Int
+
+  """Reads and enables pagination through a set of \`SingleTableTopic\`."""
+  topics(
+    """Only read the first \`n\` values of the set."""
+    first: Int
+
+    """Only read the last \`n\` values of the set."""
+    last: Int
+
+    """
+    Skip the first \`n\` values from our \`after\` cursor, an alternative to cursor
+    based pagination. May not be used with \`last\`.
+    """
+    offset: Int
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+  ): SingleTableTopicConnection!
   id: Int!
   type: ItemType!
   parentId: Int
@@ -6265,6 +6287,52 @@ interface Node {
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
   """
   nodeId: ID!
+}
+
+"""A connection to a list of \`SingleTableTopic\` values."""
+type SingleTableTopicConnection {
+  """A list of \`SingleTableTopic\` objects."""
+  nodes: [SingleTableTopic]!
+
+  """
+  A list of edges which contains the \`SingleTableTopic\` and cursor to aid in pagination.
+  """
+  edges: [SingleTableTopicEdge]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* \`SingleTableItem\` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A \`SingleTableTopic\` edge in the connection."""
+type SingleTableTopicEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The \`SingleTableTopic\` at the end of the edge."""
+  node: SingleTableTopic
+}
+
+"""A location in a connection that can be used for resuming pagination."""
+scalar Cursor
+
+"""Information about pagination in a connection."""
+type PageInfo {
+  """When paginating forwards, are there more items?"""
+  hasNextPage: Boolean!
+
+  """When paginating backwards, are there more items?"""
+  hasPreviousPage: Boolean!
+
+  """When paginating backwards, the cursor to continue."""
+  startCursor: Cursor
+
+  """When paginating forwards, the cursor to continue."""
+  endCursor: Cursor
 }
 
 enum ItemType {
@@ -6612,9 +6680,6 @@ type Organization implements Node {
   ): GcpApplicationsConnection!
 }
 
-"""A location in a connection that can be used for resuming pagination."""
-scalar Cursor
-
 """
 A condition to be used against \`LogEntry\` object types. All fields are tested
 for equality and combined with a logical ‘and.’
@@ -6840,21 +6905,6 @@ type ApplicationsEdge {
 
   """The \`Application\` at the end of the edge."""
   node: Application
-}
-
-"""Information about pagination in a connection."""
-type PageInfo {
-  """When paginating forwards, are there more items?"""
-  hasNextPage: Boolean!
-
-  """When paginating backwards, are there more items?"""
-  hasPreviousPage: Boolean!
-
-  """When paginating backwards, the cursor to continue."""
-  startCursor: Cursor
-
-  """When paginating forwards, the cursor to continue."""
-  endCursor: Cursor
 }
 
 enum ApplicationType {
@@ -7652,34 +7702,6 @@ type SingleTableItemRelationCompositePksEdge {
 
   """The \`SingleTableItemRelationCompositePk\` at the end of the edge."""
   node: SingleTableItemRelationCompositePk
-}
-
-"""A connection to a list of \`SingleTableTopic\` values."""
-type SingleTableTopicConnection {
-  """A list of \`SingleTableTopic\` objects."""
-  nodes: [SingleTableTopic]!
-
-  """
-  A list of edges which contains the \`SingleTableTopic\` and cursor to aid in pagination.
-  """
-  edges: [SingleTableTopicEdge]!
-
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-
-  """
-  The count of *all* \`SingleTableItem\` you could get from the connection.
-  """
-  totalCount: Int!
-}
-
-"""A \`SingleTableTopic\` edge in the connection."""
-type SingleTableTopicEdge {
-  """A cursor for use in pagination."""
-  cursor: Cursor
-
-  """The \`SingleTableTopic\` at the end of the edge."""
-  node: SingleTableTopic
 }
 
 """

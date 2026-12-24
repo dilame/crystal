@@ -7694,6 +7694,7 @@ interface SingleTableItem {
   authorId: Int!
   createdAt: Datetime!
   isExplicitlyArchived: Boolean!
+  meaningOfLife: Int
   parentId: Int
 
   """Reads a single `Person` that is related to this `SingleTableItem`."""
@@ -7824,6 +7825,21 @@ interface SingleTableItem {
     """
     offset: Int
   ): SingleTableItemConnection!
+
+  """Reads and enables pagination through a set of `SingleTableTopic`."""
+  topics(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+  ): SingleTableTopicConnection!
   type: ItemType!
   updatedAt: Datetime!
 }
