@@ -1119,12 +1119,19 @@ function getRelationalRootDetails(build: GraphileBuild.Build, codec: PgCodec) {
 
   // The implementation's own columns and computed columns take precedence
   const ownFieldNames = [
-    ...Object.keys(codec.attributes).map((attributeName) =>
-      inflection.attribute({
-        attributeName,
-        codec: codec as PgCodecWithAttributes,
-      }),
-    ),
+    ...Object.keys(codec.attributes)
+      .filter((attributeName) =>
+        build.behavior.pgCodecAttributeMatches(
+          [codec as PgCodecWithAttributes, attributeName],
+          "attribute:select",
+        ),
+      )
+      .map((attributeName) =>
+        inflection.attribute({
+          attributeName,
+          codec: codec as PgCodecWithAttributes,
+        }),
+      ),
     ...(build[$$computed].get(codec) ?? []).map((resource) =>
       inflection.computedAttributeField({ resource }),
     ),
