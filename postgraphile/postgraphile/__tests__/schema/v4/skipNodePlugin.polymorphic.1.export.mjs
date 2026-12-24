@@ -20180,7 +20180,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      ARCHIVED_AT_DESC: SingleTableItemsOrderBy_ARCHIVED_AT_DESCApply,
+      ARCHIVED_AT_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("archived_at")}`,
+          codec: TYPES.timestamptz,
+          direction: "DESC"
+        });
+      },
       AUTHOR_ID_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemItemId");
         queryBuilder.orderBy({
@@ -20189,7 +20196,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      AUTHOR_ID_DESC: SingleTableItemsOrderBy_AUTHOR_ID_DESCApply,
+      AUTHOR_ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("author_id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       CREATED_AT_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemItemId");
         queryBuilder.orderBy({
@@ -20198,7 +20212,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      CREATED_AT_DESC: SingleTableItemsOrderBy_CREATED_AT_DESCApply,
+      CREATED_AT_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("created_at")}`,
+          codec: TYPES.timestamptz,
+          direction: "DESC"
+        });
+      },
       DESCRIPTION_ASC: RelationalChecklistItemsOrderBy_DESCRIPTION_ASCApply,
       DESCRIPTION_DESC: RelationalChecklistItemsOrderBy_DESCRIPTION_DESCApply,
       ID_ASC(queryBuilder) {
@@ -20209,7 +20230,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      ID_DESC: VulnerabilitiesOrderBy_ID_DESCApply,
+      ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       IS_EXPLICITLY_ARCHIVED_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemItemId");
         queryBuilder.orderBy({
@@ -20218,7 +20246,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      IS_EXPLICITLY_ARCHIVED_DESC: SingleTableItemsOrderBy_IS_EXPLICITLY_ARCHIVED_DESCApply,
+      IS_EXPLICITLY_ARCHIVED_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("is_explicitly_archived")}`,
+          codec: TYPES.boolean,
+          direction: "DESC"
+        });
+      },
       NOTE_ASC: RelationalChecklistItemsOrderBy_NOTE_ASCApply,
       NOTE_DESC: RelationalChecklistItemsOrderBy_NOTE_DESCApply,
       PARENT_ID_ASC(queryBuilder) {
@@ -20229,7 +20264,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      PARENT_ID_DESC: SingleTableItemsOrderBy_PARENT_ID_DESCApply,
+      PARENT_ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("parent_id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       POSITION_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemItemId");
         queryBuilder.orderBy({
@@ -20238,7 +20280,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      POSITION_DESC: SingleTableItemsOrderBy_POSITION_DESCApply,
+      POSITION_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("position")}`,
+          codec: TYPES.bigint,
+          direction: "DESC"
+        });
+      },
       PRIMARY_KEY_ASC(queryBuilder) {
         relational_checklist_itemsUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -20265,7 +20314,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      ROOT_TOPIC_ID_DESC: SingleTableItemsOrderBy_ROOT_TOPIC_ID_DESCApply,
+      ROOT_TOPIC_ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("root_topic_id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       TYPE_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemItemId");
         queryBuilder.orderBy({
@@ -20274,7 +20330,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      TYPE_DESC: SingleTableItemsOrderBy_TYPE_DESCApply,
+      TYPE_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("type")}`,
+          codec: itemTypeCodec,
+          direction: "DESC"
+        });
+      },
       UPDATED_AT_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemItemId");
         queryBuilder.orderBy({
@@ -20283,7 +20346,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      UPDATED_AT_DESC: SingleTableItemsOrderBy_UPDATED_AT_DESCApply
+      UPDATED_AT_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("updated_at")}`,
+          codec: TYPES.timestamptz,
+          direction: "DESC"
+        });
+      }
     }
   },
   RelationalChecklistsOrderBy: {
@@ -20296,7 +20366,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      ARCHIVED_AT_DESC: SingleTableItemsOrderBy_ARCHIVED_AT_DESCApply,
+      ARCHIVED_AT_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("archived_at")}`,
+          codec: TYPES.timestamptz,
+          direction: "DESC"
+        });
+      },
       AUTHOR_ID_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
         queryBuilder.orderBy({
@@ -20305,7 +20382,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      AUTHOR_ID_DESC: SingleTableItemsOrderBy_AUTHOR_ID_DESCApply,
+      AUTHOR_ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("author_id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       CREATED_AT_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
         queryBuilder.orderBy({
@@ -20314,7 +20398,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      CREATED_AT_DESC: SingleTableItemsOrderBy_CREATED_AT_DESCApply,
+      CREATED_AT_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("created_at")}`,
+          codec: TYPES.timestamptz,
+          direction: "DESC"
+        });
+      },
       ID_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
         queryBuilder.orderBy({
@@ -20323,7 +20414,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      ID_DESC: VulnerabilitiesOrderBy_ID_DESCApply,
+      ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       IS_EXPLICITLY_ARCHIVED_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
         queryBuilder.orderBy({
@@ -20332,7 +20430,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      IS_EXPLICITLY_ARCHIVED_DESC: SingleTableItemsOrderBy_IS_EXPLICITLY_ARCHIVED_DESCApply,
+      IS_EXPLICITLY_ARCHIVED_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("is_explicitly_archived")}`,
+          codec: TYPES.boolean,
+          direction: "DESC"
+        });
+      },
       PARENT_ID_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
         queryBuilder.orderBy({
@@ -20341,7 +20446,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      PARENT_ID_DESC: SingleTableItemsOrderBy_PARENT_ID_DESCApply,
+      PARENT_ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("parent_id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       POSITION_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
         queryBuilder.orderBy({
@@ -20350,7 +20462,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      POSITION_DESC: SingleTableItemsOrderBy_POSITION_DESCApply,
+      POSITION_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("position")}`,
+          codec: TYPES.bigint,
+          direction: "DESC"
+        });
+      },
       PRIMARY_KEY_ASC(queryBuilder) {
         relational_checklistsUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -20377,7 +20496,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      ROOT_TOPIC_ID_DESC: SingleTableItemsOrderBy_ROOT_TOPIC_ID_DESCApply,
+      ROOT_TOPIC_ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("root_topic_id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       TITLE_ASC: RelationalChecklistsOrderBy_TITLE_ASCApply,
       TITLE_DESC: RelationalChecklistsOrderBy_TITLE_DESCApply,
       TYPE_ASC(queryBuilder) {
@@ -20388,7 +20514,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      TYPE_DESC: SingleTableItemsOrderBy_TYPE_DESCApply,
+      TYPE_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("type")}`,
+          codec: itemTypeCodec,
+          direction: "DESC"
+        });
+      },
       UPDATED_AT_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
         queryBuilder.orderBy({
@@ -20397,7 +20530,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      UPDATED_AT_DESC: SingleTableItemsOrderBy_UPDATED_AT_DESCApply
+      UPDATED_AT_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyChecklistItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("updated_at")}`,
+          codec: TYPES.timestamptz,
+          direction: "DESC"
+        });
+      }
     }
   },
   RelationalDividersOrderBy: {
@@ -20410,7 +20550,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      ARCHIVED_AT_DESC: SingleTableItemsOrderBy_ARCHIVED_AT_DESCApply,
+      ARCHIVED_AT_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyDividerItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("archived_at")}`,
+          codec: TYPES.timestamptz,
+          direction: "DESC"
+        });
+      },
       AUTHOR_ID_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyDividerItemId");
         queryBuilder.orderBy({
@@ -20419,7 +20566,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      AUTHOR_ID_DESC: SingleTableItemsOrderBy_AUTHOR_ID_DESCApply,
+      AUTHOR_ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyDividerItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("author_id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       COLOR_ASC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "color",
@@ -20440,7 +20594,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      CREATED_AT_DESC: SingleTableItemsOrderBy_CREATED_AT_DESCApply,
+      CREATED_AT_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyDividerItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("created_at")}`,
+          codec: TYPES.timestamptz,
+          direction: "DESC"
+        });
+      },
       ID_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyDividerItemId");
         queryBuilder.orderBy({
@@ -20449,7 +20610,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      ID_DESC: VulnerabilitiesOrderBy_ID_DESCApply,
+      ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyDividerItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       IS_EXPLICITLY_ARCHIVED_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyDividerItemId");
         queryBuilder.orderBy({
@@ -20458,7 +20626,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      IS_EXPLICITLY_ARCHIVED_DESC: SingleTableItemsOrderBy_IS_EXPLICITLY_ARCHIVED_DESCApply,
+      IS_EXPLICITLY_ARCHIVED_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyDividerItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("is_explicitly_archived")}`,
+          codec: TYPES.boolean,
+          direction: "DESC"
+        });
+      },
       PARENT_ID_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyDividerItemId");
         queryBuilder.orderBy({
@@ -20467,7 +20642,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      PARENT_ID_DESC: SingleTableItemsOrderBy_PARENT_ID_DESCApply,
+      PARENT_ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyDividerItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("parent_id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       POSITION_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyDividerItemId");
         queryBuilder.orderBy({
@@ -20476,7 +20658,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      POSITION_DESC: SingleTableItemsOrderBy_POSITION_DESCApply,
+      POSITION_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyDividerItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("position")}`,
+          codec: TYPES.bigint,
+          direction: "DESC"
+        });
+      },
       PRIMARY_KEY_ASC(queryBuilder) {
         relational_dividersUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -20503,7 +20692,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      ROOT_TOPIC_ID_DESC: SingleTableItemsOrderBy_ROOT_TOPIC_ID_DESCApply,
+      ROOT_TOPIC_ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyDividerItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("root_topic_id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       TITLE_ASC: RelationalChecklistsOrderBy_TITLE_ASCApply,
       TITLE_DESC: RelationalChecklistsOrderBy_TITLE_DESCApply,
       TYPE_ASC(queryBuilder) {
@@ -20514,7 +20710,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      TYPE_DESC: SingleTableItemsOrderBy_TYPE_DESCApply,
+      TYPE_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyDividerItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("type")}`,
+          codec: itemTypeCodec,
+          direction: "DESC"
+        });
+      },
       UPDATED_AT_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyDividerItemId");
         queryBuilder.orderBy({
@@ -20523,7 +20726,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      UPDATED_AT_DESC: SingleTableItemsOrderBy_UPDATED_AT_DESCApply
+      UPDATED_AT_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyDividerItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("updated_at")}`,
+          codec: TYPES.timestamptz,
+          direction: "DESC"
+        });
+      }
     }
   },
   RelationalItemRelationCompositePksOrderBy: {
@@ -20632,7 +20842,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      ARCHIVED_AT_DESC: SingleTableItemsOrderBy_ARCHIVED_AT_DESCApply,
+      ARCHIVED_AT_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyPostItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("archived_at")}`,
+          codec: TYPES.timestamptz,
+          direction: "DESC"
+        });
+      },
       AUTHOR_ID_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyPostItemId");
         queryBuilder.orderBy({
@@ -20641,7 +20858,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      AUTHOR_ID_DESC: SingleTableItemsOrderBy_AUTHOR_ID_DESCApply,
+      AUTHOR_ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyPostItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("author_id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       CREATED_AT_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyPostItemId");
         queryBuilder.orderBy({
@@ -20650,7 +20874,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      CREATED_AT_DESC: SingleTableItemsOrderBy_CREATED_AT_DESCApply,
+      CREATED_AT_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyPostItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("created_at")}`,
+          codec: TYPES.timestamptz,
+          direction: "DESC"
+        });
+      },
       DESCRIPTION_ASC: RelationalChecklistItemsOrderBy_DESCRIPTION_ASCApply,
       DESCRIPTION_DESC: RelationalChecklistItemsOrderBy_DESCRIPTION_DESCApply,
       ID_ASC(queryBuilder) {
@@ -20661,7 +20892,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      ID_DESC: VulnerabilitiesOrderBy_ID_DESCApply,
+      ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyPostItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       IS_EXPLICITLY_ARCHIVED_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyPostItemId");
         queryBuilder.orderBy({
@@ -20670,7 +20908,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      IS_EXPLICITLY_ARCHIVED_DESC: SingleTableItemsOrderBy_IS_EXPLICITLY_ARCHIVED_DESCApply,
+      IS_EXPLICITLY_ARCHIVED_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyPostItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("is_explicitly_archived")}`,
+          codec: TYPES.boolean,
+          direction: "DESC"
+        });
+      },
       NOTE_ASC: RelationalChecklistItemsOrderBy_NOTE_ASCApply,
       NOTE_DESC: RelationalChecklistItemsOrderBy_NOTE_DESCApply,
       PARENT_ID_ASC(queryBuilder) {
@@ -20681,7 +20926,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      PARENT_ID_DESC: SingleTableItemsOrderBy_PARENT_ID_DESCApply,
+      PARENT_ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyPostItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("parent_id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       POSITION_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyPostItemId");
         queryBuilder.orderBy({
@@ -20690,7 +20942,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      POSITION_DESC: SingleTableItemsOrderBy_POSITION_DESCApply,
+      POSITION_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyPostItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("position")}`,
+          codec: TYPES.bigint,
+          direction: "DESC"
+        });
+      },
       PRIMARY_KEY_ASC(queryBuilder) {
         relational_postsUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -20717,7 +20976,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      ROOT_TOPIC_ID_DESC: SingleTableItemsOrderBy_ROOT_TOPIC_ID_DESCApply,
+      ROOT_TOPIC_ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyPostItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("root_topic_id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       TITLE_ASC: RelationalChecklistsOrderBy_TITLE_ASCApply,
       TITLE_DESC: RelationalChecklistsOrderBy_TITLE_DESCApply,
       TYPE_ASC(queryBuilder) {
@@ -20728,7 +20994,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      TYPE_DESC: SingleTableItemsOrderBy_TYPE_DESCApply,
+      TYPE_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyPostItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("type")}`,
+          codec: itemTypeCodec,
+          direction: "DESC"
+        });
+      },
       UPDATED_AT_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyPostItemId");
         queryBuilder.orderBy({
@@ -20737,7 +21010,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      UPDATED_AT_DESC: SingleTableItemsOrderBy_UPDATED_AT_DESCApply
+      UPDATED_AT_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyPostItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("updated_at")}`,
+          codec: TYPES.timestamptz,
+          direction: "DESC"
+        });
+      }
     }
   },
   RelationalTopicsOrderBy: {
@@ -20750,7 +21030,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      ARCHIVED_AT_DESC: SingleTableItemsOrderBy_ARCHIVED_AT_DESCApply,
+      ARCHIVED_AT_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("archived_at")}`,
+          codec: TYPES.timestamptz,
+          direction: "DESC"
+        });
+      },
       AUTHOR_ID_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
         queryBuilder.orderBy({
@@ -20759,7 +21046,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      AUTHOR_ID_DESC: SingleTableItemsOrderBy_AUTHOR_ID_DESCApply,
+      AUTHOR_ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("author_id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       CREATED_AT_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
         queryBuilder.orderBy({
@@ -20768,7 +21062,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      CREATED_AT_DESC: SingleTableItemsOrderBy_CREATED_AT_DESCApply,
+      CREATED_AT_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("created_at")}`,
+          codec: TYPES.timestamptz,
+          direction: "DESC"
+        });
+      },
       ID_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
         queryBuilder.orderBy({
@@ -20777,7 +21078,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      ID_DESC: VulnerabilitiesOrderBy_ID_DESCApply,
+      ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       IS_EXPLICITLY_ARCHIVED_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
         queryBuilder.orderBy({
@@ -20786,7 +21094,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      IS_EXPLICITLY_ARCHIVED_DESC: SingleTableItemsOrderBy_IS_EXPLICITLY_ARCHIVED_DESCApply,
+      IS_EXPLICITLY_ARCHIVED_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("is_explicitly_archived")}`,
+          codec: TYPES.boolean,
+          direction: "DESC"
+        });
+      },
       PARENT_ID_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
         queryBuilder.orderBy({
@@ -20795,7 +21110,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      PARENT_ID_DESC: SingleTableItemsOrderBy_PARENT_ID_DESCApply,
+      PARENT_ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("parent_id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       POSITION_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
         queryBuilder.orderBy({
@@ -20804,7 +21126,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      POSITION_DESC: SingleTableItemsOrderBy_POSITION_DESCApply,
+      POSITION_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("position")}`,
+          codec: TYPES.bigint,
+          direction: "DESC"
+        });
+      },
       PRIMARY_KEY_ASC(queryBuilder) {
         relational_topicsUniques[0].attributes.forEach(attributeName => {
           queryBuilder.orderBy({
@@ -20831,7 +21160,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      ROOT_TOPIC_ID_DESC: SingleTableItemsOrderBy_ROOT_TOPIC_ID_DESCApply,
+      ROOT_TOPIC_ID_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("root_topic_id")}`,
+          codec: TYPES.int,
+          direction: "DESC"
+        });
+      },
       TITLE_ASC: RelationalChecklistsOrderBy_TITLE_ASCApply,
       TITLE_DESC: RelationalChecklistsOrderBy_TITLE_DESCApply,
       TYPE_ASC(queryBuilder) {
@@ -20842,7 +21178,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      TYPE_DESC: SingleTableItemsOrderBy_TYPE_DESCApply,
+      TYPE_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("type")}`,
+          codec: itemTypeCodec,
+          direction: "DESC"
+        });
+      },
       UPDATED_AT_ASC(queryBuilder) {
         const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
         queryBuilder.orderBy({
@@ -20851,7 +21194,14 @@ export const enums = {
           direction: "ASC"
         });
       },
-      UPDATED_AT_DESC: SingleTableItemsOrderBy_UPDATED_AT_DESCApply
+      UPDATED_AT_DESC(queryBuilder) {
+        const alias = queryBuilder.singleRelation("relationalItemsByMyTopicItemId");
+        queryBuilder.orderBy({
+          fragment: sql`${alias}.${sql.identifier("updated_at")}`,
+          codec: TYPES.timestamptz,
+          direction: "DESC"
+        });
+      }
     }
   },
   SingleTableItemRelationCompositePksOrderBy: {

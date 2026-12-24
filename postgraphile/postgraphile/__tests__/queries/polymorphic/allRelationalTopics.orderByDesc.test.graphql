@@ -1,0 +1,12 @@
+## expect(errors).toBeFalsy()
+#> schema: ["polymorphic"]
+#> simpleCollections: "both"
+
+query {
+  allRelationalTopics(orderBy: [CREATED_AT_DESC]) {
+    nodes {
+      id
+      createdAt
+    }
+  }
+}

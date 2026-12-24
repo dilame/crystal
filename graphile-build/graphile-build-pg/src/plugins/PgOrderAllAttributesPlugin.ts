@@ -121,7 +121,9 @@ export const PgOrderAllAttributesPlugin: GraphileConfig.Plugin = {
                 attributeName,
                 variant: "desc",
               });
-              let apply: PgSelectQueryBuilderCallback;
+              let makeApply: (
+                direction: "ASC" | "DESC",
+              ) => PgSelectQueryBuilderCallback;
               if (attribute.via) {
                 // TODO: assert that this won't be a PgUnionAllQueryBuilder at runtime
                 const resource = build.pgTableResource(pgCodec);
@@ -136,59 +138,63 @@ export const PgOrderAllAttributesPlugin: GraphileConfig.Plugin = {
                   attribute: { codec: targetCodec },
                 } = resource.resolveVia(attribute.via, attributeName);
 
-                apply = EXPORTABLE(
-                  (
-                    isUnique,
-                    pgOrderByNullsLast,
-                    relationName,
-                    sql,
-                    targetAttributeName,
-                    targetCodec,
-                  ) =>
-                    ((queryBuilder: PgSelectQueryBuilder): void => {
-                      const alias = queryBuilder.singleRelation(relationName);
-                      queryBuilder.orderBy({
-                        fragment: sql`${alias}.${sql.identifier(targetAttributeName)}`,
-                        codec: targetCodec,
-                        direction: "ASC",
-                        ...(pgOrderByNullsLast != null
-                          ? { nulls: pgOrderByNullsLast ? "LAST" : "FIRST" }
-                          : null),
-                      });
-                      if (isUnique) {
-                        queryBuilder.setOrderIsUnique();
-                      }
-                    }) as PgSelectQueryBuilderCallback,
-                  [
-                    isUnique,
-                    pgOrderByNullsLast,
-                    relationName,
-                    sql,
-                    targetAttributeName,
-                    targetCodec,
-                  ],
-                );
+                makeApply = (direction) =>
+                  EXPORTABLE(
+                    (
+                      direction,
+                      isUnique,
+                      pgOrderByNullsLast,
+                      relationName,
+                      sql,
+                      targetAttributeName,
+                      targetCodec,
+                    ) =>
+                      ((queryBuilder: PgSelectQueryBuilder): void => {
+                        const alias = queryBuilder.singleRelation(relationName);
+                        queryBuilder.orderBy({
+                          fragment: sql`${alias}.${sql.identifier(targetAttributeName)}`,
+                          codec: targetCodec,
+                          direction,
+                          ...(pgOrderByNullsLast != null
+                            ? { nulls: pgOrderByNullsLast ? "LAST" : "FIRST" }
+                            : null),
+                        });
+                        if (isUnique) {
+                          queryBuilder.setOrderIsUnique();
+                        }
+                      }) as PgSelectQueryBuilderCallback,
+                    [
+                      direction,
+                      isUnique,
+                      pgOrderByNullsLast,
+                      relationName,
+                      sql,
+                      targetAttributeName,
+                      targetCodec,
+                    ],
+                  );
               } else {
-                apply = EXPORTABLE(
-                  (attributeName, isUnique, pgOrderByNullsLast) =>
-                    ((
-                      queryBuilder:
-                        | PgSelectQueryBuilder
-                        | PgUnionAllQueryBuilder,
-                    ): void => {
-                      queryBuilder.orderBy({
-                        attribute: attributeName,
-                        direction: "ASC",
-                        ...(pgOrderByNullsLast != null
-                          ? { nulls: pgOrderByNullsLast ? "LAST" : "FIRST" }
-                          : null),
-                      });
-                      if (isUnique) {
-                        queryBuilder.setOrderIsUnique();
-                      }
-                    }) as PgSelectQueryBuilderCallback,
-                  [attributeName, isUnique, pgOrderByNullsLast],
-                );
+                makeApply = (direction) =>
+                  EXPORTABLE(
+                    (attributeName, direction, isUnique, pgOrderByNullsLast) =>
+                      ((
+                        queryBuilder:
+                          | PgSelectQueryBuilder
+                          | PgUnionAllQueryBuilder,
+                      ): void => {
+                        queryBuilder.orderBy({
+                          attribute: attributeName,
+                          direction,
+                          ...(pgOrderByNullsLast != null
+                            ? { nulls: pgOrderByNullsLast ? "LAST" : "FIRST" }
+                            : null),
+                        });
+                        if (isUnique) {
+                          queryBuilder.setOrderIsUnique();
+                        }
+                      }) as PgSelectQueryBuilderCallback,
+                    [attributeName, direction, isUnique, pgOrderByNullsLast],
+                  );
               }
               memo = extend(
                 memo,
@@ -196,7 +202,7 @@ export const PgOrderAllAttributesPlugin: GraphileConfig.Plugin = {
                   [ascFieldName]: {
                     extensions: {
                       grafast: {
-                        apply,
+                        apply: makeApply("ASC"),
                       },
                     },
                   },
@@ -216,30 +222,7 @@ export const PgOrderAllAttributesPlugin: GraphileConfig.Plugin = {
                   [descFieldName]: {
                     extensions: {
                       grafast: {
-                        apply: EXPORTABLE(
-                          (attributeName, isUnique, pgOrderByNullsLast) =>
-                            ((
-                              queryBuilder:
-                                | PgSelectQueryBuilder
-                                | PgUnionAllQueryBuilder,
-                            ): void => {
-                              queryBuilder.orderBy({
-                                attribute: attributeName,
-                                direction: "DESC",
-                                ...(pgOrderByNullsLast != null
-                                  ? {
-                                      nulls: pgOrderByNullsLast
-                                        ? "LAST"
-                                        : "FIRST",
-                                    }
-                                  : null),
-                              });
-                              if (isUnique) {
-                                queryBuilder.setOrderIsUnique();
-                              }
-                            }) as PgSelectQueryBuilderCallback,
-                          [attributeName, isUnique, pgOrderByNullsLast],
-                        ),
+                        apply: makeApply("DESC"),
                       },
                     },
                   },

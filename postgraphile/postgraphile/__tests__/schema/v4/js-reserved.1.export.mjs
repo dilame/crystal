@@ -1243,12 +1243,6 @@ const MachinesOrderBy_CONSTRUCTOR_DESCApply = queryBuilder => {
     direction: "DESC"
   });
 };
-const RelationalItemsOrderBy_TYPE_DESCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "type",
-    direction: "DESC"
-  });
-};
 const EMPTY_OBJECT2 = Object.freeze({});
 const detailsByAttributeName = {
   __proto__: null,
@@ -1560,12 +1554,28 @@ const RelationalStatusesOrderBy_TYPE_ASCApply = queryBuilder => {
     direction: "ASC"
   });
 };
+const RelationalStatusesOrderBy_TYPE_DESCApply = queryBuilder => {
+  const alias = queryBuilder.singleRelation("relationalItemsByMyId");
+  queryBuilder.orderBy({
+    fragment: sql`${alias}.${sql.identifier("type")}`,
+    codec: itemTypeCodec,
+    direction: "DESC"
+  });
+};
 const RelationalStatusesOrderBy_CONSTRUCTOR_ASCApply = queryBuilder => {
   const alias = queryBuilder.singleRelation("relationalItemsByMyId");
   queryBuilder.orderBy({
     fragment: sql`${alias}.${sql.identifier("constructor")}`,
     codec: TYPES.text,
     direction: "ASC"
+  });
+};
+const RelationalStatusesOrderBy_CONSTRUCTOR_DESCApply = queryBuilder => {
+  const alias = queryBuilder.singleRelation("relationalItemsByMyId");
+  queryBuilder.orderBy({
+    fragment: sql`${alias}.${sql.identifier("constructor")}`,
+    codec: TYPES.text,
+    direction: "DESC"
   });
 };
 function applyInputToInsert(_, $object) {
@@ -9539,13 +9549,18 @@ export const enums = {
           direction: "ASC"
         });
       },
-      TYPE_DESC: RelationalItemsOrderBy_TYPE_DESCApply
+      TYPE_DESC(queryBuilder) {
+        queryBuilder.orderBy({
+          attribute: "type",
+          direction: "DESC"
+        });
+      }
     }
   },
   RelationalStatusesOrderBy: {
     values: {
       CONSTRUCTOR_ASC: RelationalStatusesOrderBy_CONSTRUCTOR_ASCApply,
-      CONSTRUCTOR_DESC: MachinesOrderBy_CONSTRUCTOR_DESCApply,
+      CONSTRUCTOR_DESC: RelationalStatusesOrderBy_CONSTRUCTOR_DESCApply,
       DESCRIPTION_ASC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "description",
@@ -9591,13 +9606,13 @@ export const enums = {
         queryBuilder.setOrderIsUnique();
       },
       TYPE_ASC: RelationalStatusesOrderBy_TYPE_ASCApply,
-      TYPE_DESC: RelationalItemsOrderBy_TYPE_DESCApply
+      TYPE_DESC: RelationalStatusesOrderBy_TYPE_DESCApply
     }
   },
   RelationalTopicsOrderBy: {
     values: {
       CONSTRUCTOR_ASC: RelationalStatusesOrderBy_CONSTRUCTOR_ASCApply,
-      CONSTRUCTOR_DESC: MachinesOrderBy_CONSTRUCTOR_DESCApply,
+      CONSTRUCTOR_DESC: RelationalStatusesOrderBy_CONSTRUCTOR_DESCApply,
       ID_ASC: MachinesOrderBy_ID_ASCApply,
       ID_DESC: MachinesOrderBy_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
@@ -9631,7 +9646,7 @@ export const enums = {
         });
       },
       TYPE_ASC: RelationalStatusesOrderBy_TYPE_ASCApply,
-      TYPE_DESC: RelationalItemsOrderBy_TYPE_DESCApply
+      TYPE_DESC: RelationalStatusesOrderBy_TYPE_DESCApply
     }
   },
   ReservedsOrderBy: {
