@@ -1,7 +1,8 @@
 import { withPgClientFromPgService } from "@dataplan/pg";
+import type {} from "graphile-build";
 import sql from "pg-sql2";
 
-import { PgEnumTablesPlugin } from "../src/plugins/PgEnumTablesPlugin.ts";
+import { PgEnumTablesPlugin } from "../dist/plugins/PgEnumTablesPlugin.js";
 
 jest.mock("@dataplan/pg", () => ({
   ...jest.requireActual("@dataplan/pg"),
@@ -19,8 +20,10 @@ test("uses the introspection settings to read enum table values", async () => {
   );
   mockedWithPgClientFromPgService.mockResolvedValue({ rows: [] });
 
-  const getIntrospectionData =
-    PgEnumTablesPlugin.gather?.helpers?.getIntrospectionData;
+  const gather = PgEnumTablesPlugin.gather as
+    | GraphileConfig.PluginGatherConfig<"pgEnumTables">
+    | undefined;
+  const getIntrospectionData = gather?.helpers?.getIntrospectionData;
   if (!getIntrospectionData) {
     throw new Error("PgEnumTablesPlugin.getIntrospectionData is not defined");
   }
@@ -34,6 +37,9 @@ test("uses the introspection settings to read enum table values", async () => {
     {
       getNamespace: () => ({ nspname: "app" }),
       relname: "status",
+      getConstraints: () => [
+        { contype: "p", getAttributes: () => [{ attname: "value" }] },
+      ],
     } as never,
     [{ attname: "value" }] as never,
   );

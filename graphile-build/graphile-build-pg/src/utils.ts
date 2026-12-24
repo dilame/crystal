@@ -403,13 +403,13 @@ export function parseDatabaseIdentifiers<TExpectedLength extends number>(
 type Layer = {
   relationName: string;
   localAttributes: string[];
-  resource: PgResource<any, any, any, any, any>;
+  resource: PgResource<any, any, any, any, any, any, any>;
   remoteAttributes: string[];
   isUnique: boolean;
 };
 
 export const resolveResourceRefPath = (
-  resource: PgResource<any, any, any, any, any>,
+  resource: PgResource<any, any, any, any, any, any, any>,
   path: PgCodecRefPath,
 ) => {
   if (!resource) {
@@ -508,4 +508,23 @@ export function forbidRequired<T>(t: T): T {
     },
   });
   return t;
+}
+
+const invertKeyAndValueCache = new WeakMap<
+  Readonly<Record<string, string>>,
+  Readonly<Record<string, string>>
+>();
+export function invertKeyAndValue(
+  obj: Readonly<Record<string, string>>,
+): Readonly<Record<string, string>> {
+  const existing = invertKeyAndValueCache.get(obj);
+  if (existing !== undefined) {
+    return existing;
+  }
+  const inverted: Record<string, string> = Object.create(null);
+  for (const [k, v] of Object.entries(obj)) {
+    inverted[v] = k;
+  }
+  invertKeyAndValueCache.set(obj, inverted);
+  return inverted;
 }

@@ -8,10 +8,13 @@ import type {
 import type { Multistep, UnwrapMultistep } from "../multistep.ts";
 import { multistep } from "../multistep.ts";
 import { Step } from "../step.ts";
-import { canonicalJSONStringify, recordsMatch } from "../utils.ts";
-import type { IOEquivalence } from "./_loadCommon.ts";
+import { recordsMatch } from "../utils.ts";
+import type { IOEquivalence, LoadBatchOptions } from "./_loadCommon.ts";
 import {
+  EMPTY_OBJECT,
   executeLoad,
+  getLoadBatchExecutor,
+  getLoadParamEntries,
   ioEquivalenceMatches,
   makeAccessMap,
   paramSig,
@@ -26,7 +29,7 @@ export interface LoadOneInfo<
 > {
   shared: TShared;
   attributes: ReadonlyArray<keyof TItem>;
-  params: Partial<TParams>;
+  params: Readonly<Partial<TParams>>;
 
   /** @deprecated Please use 'shared' instead. It's simply renamed */
   unary: TShared;
@@ -78,8 +81,13 @@ export function loadOneLoader<
   return load;
 }
 
-const idByLoad = new WeakMap<LoadOneCallback<any, any, any, any>, string>();
-let loadCounter = 0;
+type LoadOneGetStep<
+  TData,
+  TAttr extends keyof Exclude<TData, null | undefined>,
+> = Step<
+  | Exclude<TData, null | undefined>[TAttr]
+  | (Extract<TData, null | undefined> extends never ? never : undefined)
+>;
 
 export class LoadOneStep<
   const TLookup extends Multistep,
@@ -92,17 +100,20 @@ export class LoadOneStep<
 
   public isSyncAndSafe = false;
 
-  loadInfo: Omit<
-    LoadOneInfo<TItem, TParams, UnwrapMultistep<TShared>>,
-    "shared" | "unary" | "params"
+  private loadInfo: LoadBatchOptions<
+    UnwrapMultistep<TLookup>,
+    TItem,
+    TData,
+    TParams,
+    UnwrapMultistep<TShared>
   > | null = null;
-  loadInfoKey = "";
+  private paramEntries: readonly (readonly [string, number])[] | null = null;
 
-  attributes = new Set<keyof TItem>();
-  paramDepIdByKey: {
+  private attributes = new Set<keyof TItem>();
+  private paramDepIdByKey: {
     [TKey in keyof TParams]: number;
   } = Object.create(null);
-  sharedDepId: number | null = null;
+  private sharedDepId: number | null = null;
   private ioEquivalence: IOEquivalence<UnwrapMultistep<TLookup>> | null;
   private load: LoadOneCallback<
     UnwrapMultistep<TLookup>,
@@ -112,6 +123,7 @@ export class LoadOneStep<
     UnwrapMultistep<TShared>
   >;
   private name: Maybe<string>;
+  private readonly batchExecutor: ReturnType<typeof getLoadBatchExecutor>;
   constructor(
     lookup: TLookup,
     loader: LoadOneLoader<
@@ -133,8 +145,9 @@ export class LoadOneStep<
       );
     }
     this.ioEquivalence = ioEquivalence ?? null;
+    this.batchExecutor = getLoadBatchExecutor(lookup);
 
-    const $spec = multistep(lookup, "load");
+    const $spec = multistep(lookup);
     this.addDependency($spec);
 
     if (shared != null) {
@@ -180,6 +193,7 @@ export class LoadOneStep<
     return peers.filter(
       (p) =>
         p.load === this.load &&
+        p.batchExecutor === this.batchExecutor &&
         ioEquivalenceMatches(p.ioEquivalence, this.ioEquivalence) &&
         recordsMatch(p.paramDepIdByKey, this.paramDepIdByKey),
     );
@@ -211,43 +225,62 @@ export class LoadOneStep<
         return true;
       });
     for (const otherStep of kin) {
+      this.loadInfo ??= otherStep.loadInfo as unknown as typeof this.loadInfo;
       for (const attr of otherStep.attributes) {
         this.attributes.add(attr as any);
       }
     }
 
     // Build the loadInfo
-    const attributes = [...this.attributes].sort();
-    this.loadInfo = { attributes };
+    this.loadInfo ??= {
+      load: this.load,
+      attributes: Object.freeze([...this.attributes].sort()),
+      shared: undefined,
+      params: EMPTY_OBJECT,
+    };
+    this.paramEntries = getLoadParamEntries(
+      this.sharedDepId,
+      this.paramDepIdByKey,
+    );
 
-    // If the canonicalJSONStringify is the same, then we deem that the options are the same
-    this.loadInfoKey = canonicalJSONStringify(this.loadInfo);
-    let loadId = idByLoad.get(this.load);
-    if (!loadId) {
-      loadId = String(++loadCounter);
-      idByLoad.set(this.load, loadId);
-    }
-    this.metaKey = `LoadOneStep|${loadId}|${this.loadInfoKey}`;
     super.finalize();
   }
 
   execute(
-    details: ExecutionDetails,
+    details: ExecutionDetails<readonly [UnwrapMultistep<TLookup>, ...any[]]>,
   ): PromiseOrDirect<GrafastResultsList<TData>> {
-    return executeLoad(
+    return executeLoad<
+      UnwrapMultistep<TLookup>,
+      TItem,
+      TData,
+      TParams,
+      UnwrapMultistep<TShared>
+    >(
       details,
       this.sharedDepId,
-      this.paramDepIdByKey,
+      this.paramEntries,
       this.loadInfo!,
-      this.load,
+      this.batchExecutor,
     );
   }
 
   // Things that were originally in LoadedRecordStep
-  get(attr: keyof TItem & (string | number)) {
-    return this.cacheStep("get", attr, () => this._getInner(attr));
+  __inferGet?: {
+    [TAttr in keyof Exclude<TData, null | undefined> & string]: LoadOneGetStep<
+      TData,
+      TAttr
+    >;
+  };
+  get<TAttr extends keyof Exclude<TData, null | undefined> & (string | number)>(
+    attr: TAttr,
+  ): LoadOneGetStep<TData, TAttr> {
+    return this.cacheStep("get", attr, () =>
+      this._getInner(attr),
+    ) as LoadOneGetStep<TData, TAttr>;
   }
-  private _getInner(attr: keyof TItem & (string | number)) {
+  private _getInner<
+    TAttr extends keyof Exclude<TData, null | undefined> & (string | number),
+  >(attr: TAttr) {
     if (this.operationPlan.phase === "plan") {
       // Allow auto-collapsing of the waterfall by knowing keys are equivalent
       const accessMap = this.getAccessMap();
@@ -257,7 +290,7 @@ export class LoadOneStep<
       }
     }
 
-    this.attributes.add(attr);
+    this.attributes.add(attr as keyof TItem);
     return access(this, attr);
   }
 }

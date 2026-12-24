@@ -43,8 +43,10 @@ _No options at this time_
 {
   installWatchFixtures?: boolean;
   muteWarnings?: boolean;
+  pgExecutorMaxClientQueues?: number;
   pgIdentifiers?: "qualified" | "unqualified";
   pgJwtTypes?: string | string[];
+  pgMultipassIntrospection?: boolean;
   pgStrictFunctions?: boolean;
 
   // Deprecated
@@ -65,12 +67,20 @@ Default: true
 
 :::danger Experimental
 
+Still in development, behaviour may not be complete, may be buggy, and may be changed or removed in any release.
+
 :::
 
 Type: `boolean | undefined`
 
 Used in tests to mute expected warnings. Likely to be replaced when
 we add a diagnostics system.
+
+### gather.pgExecutorMaxClientQueues
+
+Type: `number | undefined`
+
+The `maxClientQueues` option to be passed to PgExecutor
 
 ### gather.pgIdentifiers
 
@@ -99,6 +109,31 @@ lower-cased unless they are escaped via double quotes.
 
 You can alternatively supply a comma-separated list if you prefer:
 `pgJwtTypes: 'my_schema.my_jwt_type,my_schema."myOtherJwtType"'`
+
+### gather.pgMultipassIntrospection
+
+Type: `boolean | undefined`
+
+Default: `false`
+
+Multipass introspection helps to minimize the amount of data fetched
+from the database for introspection, and in doing so reduces memory
+usage and schema build times. It starts by looking just at the
+resources in your chosen schemas (and only those you have access to)
+and then spiders out from there based on runtime
+discovery of dependencies.
+
+However, this optimization might omit things from your pgRegistry that
+you want for your plans but are not using in your generated schema (or
+maybe you're using a plugin it's not compatible with).
+
+We recommend setting this option to `true` to enable multipass introspection.
+By default, PostGraphile introspects the entire database in a single SQL query,
+which can increase memory usage and produce a larger `pgRegistry`.
+
+Multipass introspection produces a filtered view of the database. For
+example, a table's introspected constraints do not necessarily include
+every constraint in PostgreSQL.
 
 ### gather.pgStrictFunctions
 
@@ -144,6 +179,9 @@ Type: `string | [string, string] | undefined`
   exportSchemaIntrospectionResultPath?: string;
   exportSchemaSDLPath?: string;
   jsonScalarAsString?: boolean;
+  minifyDropsDeprecatedEntities?: boolean;
+  minifyDropsDeprecationReasons?: boolean;
+  minifyDropsDescriptions?: boolean;
   muteWarnings?: boolean;
   nodeIdFieldName?: string;
   pgDefaultPartitionedTableExpose?: "both" | "child" | "parent";
@@ -201,9 +239,34 @@ Type: `boolean | undefined`
 
 Set 'true' if you want JSON values to be stringified.
 
+### schema.minifyDropsDeprecatedEntities
+
+Type: `boolean | undefined`  
+Default value: `false`
+
+Should the minify preset **remove deprecated entities** from the
+schema entirely? This is a significantly breaking change.
+
+### schema.minifyDropsDeprecationReasons
+
+Type: `boolean | undefined`  
+Default value: `true`
+
+Should the minify preset drop the fact something was deprecated from
+the schema (i.e. the `@deprecated` directive, not the entity itself).
+
+### schema.minifyDropsDescriptions
+
+Type: `boolean | undefined`  
+Default value: `true`
+
+Should the minify preset drop descriptions from the schema?
+
 ### schema.muteWarnings
 
 :::danger Experimental
+
+Still in development, behaviour may not be complete, may be buggy, and may be changed or removed in any release.
 
 :::
 
@@ -346,6 +409,24 @@ limit should be set quite high - e.g. 6x the selection set depth.
 ### grafast.timeouts
 
 Type: `GrafastTimeouts | undefined`
+
+#### grafast.timeouts.planning
+
+Type: `number | undefined`
+
+How many milliseconds should we allow for planning. Remember: planning is
+synchronous, so whilst it is happening the event loop is blocked.
+
+#### grafast.timeouts.execution
+
+Type: `number | undefined`
+
+The time budget for execution, in milliseconds. This is a best-effort
+limit. There is no guarantee that the deadline will be checked before
+every step, or that a synchronous step will run once the deadline passes.
+
+Steps are responsible for stopping their own work when the budget runs
+out. Use `ExecutionExtra.stopTime` to check the deadline.
 
 ### Advanced
 
@@ -588,7 +669,7 @@ you.
     titleTag?: string | ((original: string, clientConfig: BakedRuruClientConfig, serverConfig: RuruConfig, htmlParts: RuruHTMLParts, key: keyof RuruHTMLParts) => string) | undefined;
     ... 5 more ...;
     bodyInitScript?: string | ... 1 more ... | undefined;
-};
+  };
   port?: number;
   staticPath?: string;
   subscriptionEndpoint?: string;
@@ -600,7 +681,34 @@ you.
 
 Type: `RuruClientConfig | undefined`
 
-Will be serialized and sent to the client
+Options serialized as JSON and sent to the browser.
+
+#### ruru.clientConfig.debugTools
+
+:::danger Experimental
+
+Still in development, behaviour may not be complete, may be buggy, and may be changed or removed in any release.
+
+:::
+
+Type: `("explain" | "plan")[] | undefined`
+
+The list of debug tools available to the user.
+
+- `explain` - output the SQL executed
+- `plan` - output the plan executed
+
+#### ruru.clientConfig.eventSourceInit
+
+Type: `RuruEventSourceInit | undefined`
+
+Will be passed to `new EventSource(url, eventSourceInit)`.
+
+Per the specification, the only option is `withCredentials`; however, some
+implementations support additional options. For example:
+
+- `reconnectInterval: 1000`
+- `maxReconnectAttempts: 3`
 
 ### ruru.enableProxy
 
@@ -614,14 +722,73 @@ The URL to the GraphQL endpoint. (http:// or https://)
 
 ### ruru.htmlParts
 
-Type: `{
-    metaTags?: string | ((original: string, clientConfig: BakedRuruClientConfig, serverConfig: RuruConfig, htmlParts: RuruHTMLParts, key: keyof RuruHTMLParts) => string) | undefined;
-    titleTag?: string | ((original: string, clientConfig: BakedRuruClientConfig, serverConfig: RuruConfig, htmlParts: RuruHTMLParts, key: keyof RuruHTMLParts) => string) | undefined;
-    ... 5 more ...;
-    bodyInitScript?: string | ... 1 more ... | undefined;
-} | undefined`
+Type: 
+```ts
+{
+  metaTags?: string | ((original: string, clientConfig: BakedRuruClientConfig, serverConfig: RuruConfig, htmlParts: RuruHTMLParts, key: keyof RuruHTMLParts) => string) | undefined;
+  titleTag?: string | ((original: string, clientConfig: BakedRuruClientConfig, serverConfig: RuruConfig, htmlParts: RuruHTMLParts, key: keyof RuruHTMLParts) => string) | undefined;
+  ... 5 more ...;
+  bodyInitScript?: string | ... 1 more ... | undefined;
+} | undefined
+```
 
-Override the HTML parts that are used to build the Ruru
+
+Override the HTML parts used to build the Ruru page.
+
+#### ruru.htmlParts.metaTags
+
+Type: `string | ((original: string, clientConfig: BakedRuruClientConfig, serverConfig: RuruConfig, htmlParts: RuruHTMLParts, key: keyof RuruHTMLParts) => string) | undefined`
+
+Tags in the HTML `<head>` that set the character encoding and preload
+the Ruru module by default.
+
+#### ruru.htmlParts.titleTag
+
+Type: `string | ((original: string, clientConfig: BakedRuruClientConfig, serverConfig: RuruConfig, htmlParts: RuruHTMLParts, key: keyof RuruHTMLParts) => string) | undefined`
+
+The `<title>...</title>` tag to include in the HTML page.
+
+#### ruru.htmlParts.styleTags
+
+Type: `string | ((original: string, clientConfig: BakedRuruClientConfig, serverConfig: RuruConfig, htmlParts: RuruHTMLParts, key: keyof RuruHTMLParts) => string) | undefined`
+
+`<style>` tags in the head of the HTML (or `<link rel="stylesheet" ... />`
+if you prefer)
+
+#### ruru.htmlParts.configScript
+
+Type: `string | ((original: string, clientConfig: BakedRuruClientConfig, serverConfig: RuruConfig, htmlParts: RuruHTMLParts, key: keyof RuruHTMLParts) => string) | undefined`
+
+`<script>` tag before all others that sets RURU_CONFIG.
+
+#### ruru.htmlParts.headerScripts
+
+Type: `string | ((original: string, clientConfig: BakedRuruClientConfig, serverConfig: RuruConfig, htmlParts: RuruHTMLParts, key: keyof RuruHTMLParts) => string) | undefined`
+
+Scripts in the HTML `<head>`. The default script configures Monaco's
+web workers for the editor, JSON and GraphQL.
+
+#### ruru.htmlParts.bodyContent
+
+Type: `string | ((original: string, clientConfig: BakedRuruClientConfig, serverConfig: RuruConfig, htmlParts: RuruHTMLParts, key: keyof RuruHTMLParts) => string) | undefined`
+
+Any non-`<script>` tags to put in the `<body>` tag - you _must_ ensure
+that this contains `<div id="ruru-root"></div>` for Ruru to be mounted into.
+
+#### ruru.htmlParts.bodyScripts
+
+Type: `string | ((original: string, clientConfig: BakedRuruClientConfig, serverConfig: RuruConfig, htmlParts: RuruHTMLParts, key: keyof RuruHTMLParts) => string) | undefined`
+
+Scripts after `bodyContent`. The default script applies the saved layout
+and theme to the loading screen.
+
+#### ruru.htmlParts.bodyInitScript
+
+Type: `string | ((original: string, clientConfig: BakedRuruClientConfig, serverConfig: RuruConfig, htmlParts: RuruHTMLParts, key: keyof RuruHTMLParts) => string) | undefined`
+
+The final script in the HTML `<body>`. By default it imports `ruru.js`
+and mounts Ruru in `#ruru-root`. Replace this script to load a custom
+bundle.
 
 ### ruru.port
 

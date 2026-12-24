@@ -1,4 +1,5 @@
 {
+  "name": "@localrepo/graphile-crystal",
   "private": true,
   "scripts": {
     "fwd:update": "node ./scripts/fwd.mjs",
@@ -7,6 +8,7 @@
     "pretest": "tsc -b && ./scripts/pretest && yarn workspaces foreach --all --topological-dev run pretest",
     "test": "NODE_ENV=test yarn workspaces foreach --all --topological-dev run test",
     "posttest": "NODE_ENV=test yarn workspaces foreach --all --topological-dev run posttest && node scripts/benjies-depcheck.mjs",
+    "doccheck": "node scripts/ensure-sql-is-lowercase.mjs && node scripts/ensure-no-slashes-on-internal-links.mjs",
     "build-init": "yarn && yarn workspace ruru-components build-package && yarn workspace ruru build-package && tsc -b",
     "build": "yarn build-init && yarn workspaces foreach --parallel --topological-dev --all --exclude '.' --exclude 'ruru' --exclude 'ruru-components' run build-package",
     "watch": "BUILD_MODE=development yarn build && tsc -b --watch",
@@ -18,17 +20,21 @@
     "changeset-publish": "yarn workspaces-prepack && changeset publish",
     "w": "yarn workspace",
     "postgraphile": "cd postgraphile/postgraphile && node dist/cli-run.js",
+    "website:update": "node scripts/website-import-config.mjs && yarn prettier:fix",
+    "website:promote": "yarn workspaces foreach -A run promote",
     "website:grafast": "cd grafast/website && yarn start",
     "website:postgraphile": "cd postgraphile/website && yarn start",
     "website:build": "cd graphile-build/website && yarn start",
     "website:star": "cd utils/website && yarn start",
     "websites:deploy": "./publish-websites.sh",
     "-----": "-----",
-    "eslint": "node --max-old-space-size=16384 node_modules/.bin/eslint --ext .js,.jsx,.ts,.tsx",
+    "eslint": "node --max-old-space-size=16384 node_modules/.bin/eslint --ext .js,.jsx,.ts,.tsx --flag unstable_native_nodejs_ts_config",
     "prettier": "prettier --cache --ignore-path ./.lintignore",
     "prettier:all": "yarn prettier '**/*.{json,md,mdx,html,js,jsx,ts,tsx,yml}'",
     "prettier:fix": "yarn prettier:all --write",
-    "prettier:check": "yarn prettier:all --list-different"
+    "prettier:check": "yarn prettier:all --list-different",
+    "typecheck:tests": "tsc -b tsconfig.test.json utils/*/tsconfig.test.json grafast/*/tsconfig.test.json graphile-build/*/tsconfig.test.json postgraphile/*/tsconfig.test.json",
+    "prepush": "yarn && yarn doccheck && yarn typecheck:tests && yarn lint:fix && yarn pretest && yarn test"
   },
   "devDependencies": {
     "@babel/cli": "^7.28.3",
@@ -52,7 +58,7 @@
     "@types/mock-fs": "4.13.4",
     "@types/node": "^22.19.1",
     "@types/rimraf": "^4.0.5",
-    "@types/ws": "^8.18.1",
+    "@types/ws": "^8.18.2",
     "@typescript-eslint/parser": "^8.47.0",
     "babel-jest": "^30.2.0",
     "babel-plugin-transform-import-meta": "^2.3.3",
@@ -81,7 +87,7 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.47.0",
     "webpack": "^5.103.0",
-    "ws": "^8.21.1",
+    "ws": "^8.22.1",
     "zx": "^8.8.5"
   },
   "workspaces": [
@@ -98,6 +104,7 @@
   "resolutions": {
     "@changesets/apply-release-plan@npm:^7.0.13": "patch:@changesets/apply-release-plan@npm%3A7.0.13#~/.yarn/patches/@changesets-apply-release-plan-npm-7.0.13-14603bf9e7.patch",
     "@docusaurus/plugin-content-docs@npm:3.9.2": "patch:@docusaurus/plugin-content-docs@npm%3A3.9.2#~/.yarn/patches/@docusaurus-plugin-content-docs-npm-3.9.2-65ef413098.patch",
+    "@types/node": "22.x",
     "graphql": "^16.9.0"
   },
   "dependencies": {

@@ -1,5 +1,234 @@
 # graphile-build-pg
 
+## 5.3.0
+
+### Minor Changes
+
+- [#3168](https://github.com/graphile/crystal/pull/3168)
+  [`39bb5b6`](https://github.com/graphile/crystal/commit/39bb5b699addf676b0a12500a1f886b9cd2b6b8e)
+  Thanks [@tsnobip](https://github.com/tsnobip)! - Introduce `@argNDescription`
+  smart tag to allow documentation of PostgreSQL function arguments, where N is
+  the zero-based index of the argument.
+
+- [#3251](https://github.com/graphile/crystal/pull/3251)
+  [`cd04dd0`](https://github.com/graphile/crystal/commit/cd04dd095caaefe6477d2db609c421a2407cdd91)
+  Thanks [@benjie](https://github.com/benjie)! - Set
+  `preset.gather.pgMultipassIntrospection` to `true` to enable
+  `pg-introspection`'s new multipass introspection feature. This reduces
+  schema-building memory and registry size significantly in databases where many
+  resources are not exposed via PostGraphile (e.g. where there are unexposed
+  schemas, GRANTs used to choose what to expose, or in databases that use an
+  identical schema for each tenant where we've observed a 97% (!!) reduction in
+  heapTotal usage from building a schema).
+
+- [#3154](https://github.com/graphile/crystal/pull/3154)
+  [`8f91f06`](https://github.com/graphile/crystal/commit/8f91f0621b4effa2c9c678ccffd17836252aa8b2)
+  Thanks [@benjie](https://github.com/benjie)! - PgLtreePlugin now supports
+  `ltree` type installed into schemas outside the Postgres `search_path`
+
+### Patch Changes
+
+- [#3273](https://github.com/graphile/crystal/pull/3273)
+  [`4e3eed9`](https://github.com/graphile/crystal/commit/4e3eed927a09f0a36938d482f2eda86cab15156a)
+  Thanks [@benjie](https://github.com/benjie)! - Improve planning for
+  polymorphic relations, also reducing number of SQL queries issued.
+
+- [#3282](https://github.com/graphile/crystal/pull/3282)
+  [`85c2ae5`](https://github.com/graphile/crystal/commit/85c2ae5807a30310e22c8b7f685603d2e362fdaf)
+  Thanks [@benjie](https://github.com/benjie)! - Add `pgIntrospection` to lib to
+  avoid needing to import from it in plugins.
+
+- [#3289](https://github.com/graphile/crystal/pull/3289)
+  [`f4a54b8`](https://github.com/graphile/crystal/commit/f4a54b852193f15a880375110026b467615b524b)
+  Thanks [@benjie](https://github.com/benjie)! - Reduces database round trips
+  during multipass introspection, including when discovering multi-hop `@ref`
+  paths.
+
+- [#3241](https://github.com/graphile/crystal/pull/3241)
+  [`70ac137`](https://github.com/graphile/crystal/commit/70ac13730ff8a40d150f2557d8ee6938bd9054cd)
+  Thanks [@benjie](https://github.com/benjie)! - Remove a few more descriptions
+  when using the minify preset.
+
+- [#3281](https://github.com/graphile/crystal/pull/3281)
+  [`061e748`](https://github.com/graphile/crystal/commit/061e7483703dbde46893577d247ddd38582132d2)
+  Thanks [@benjie-sh](https://github.com/benjie-sh)! - PgLtreePlugin now
+  respects GraphQL types already set for the `ltree` codec.
+
+- [#3289](https://github.com/graphile/crystal/pull/3289)
+  [`828c108`](https://github.com/graphile/crystal/commit/828c108b01dd2ec1178425a784c80dc61cd01ff1)
+  Thanks [@benjie](https://github.com/benjie)! - Fixes multipass discovery of
+  enums referenced by `@foreignKey` so GraphQL fields use the expected enum
+  type. Related tables now expose their `@ref` fields when the entire ref path
+  stays within the exposed schemas.
+
+  Table-backed enum values now follow primary key order. Tables without a
+  primary key use the first unique constraint whose columns are all declared
+  `NOT NULL`.
+
+- [#3251](https://github.com/graphile/crystal/pull/3251)
+  [`8aa5408`](https://github.com/graphile/crystal/commit/8aa5408f9a31390f2335b9f18b7b1765ab087e83)
+  Thanks [@benjie](https://github.com/benjie)! - Allow `@types/node` versions
+  22, 24 and 26, making it easier for consumers to use the Node.js types that
+  match their projects.
+
+- [#3228](https://github.com/graphile/crystal/pull/3228)
+  [`52b45ae`](https://github.com/graphile/crystal/commit/52b45aedc8e32cd17e8c86ec09f00d57f5765d6e)
+  Thanks [@benjie](https://github.com/benjie)! - Fixes a bug where smart tags
+  such as `@sortable` and `@filterable` would have a function appear in the
+  schema (e.g. as order/filter options) even though invoking the function would
+  always result in a permissions error. If you're using PgRBACPlugin (enabled by
+  default in Amber preset, disabled by V4 preset unless `ignoreRBAC: false` is
+  specified) then this might result in some inaccessible fields being removed
+  from your GraphQL schema.
+
+- [#3280](https://github.com/graphile/crystal/pull/3280)
+  [`909bba2`](https://github.com/graphile/crystal/commit/909bba295280bbc46a365ef3a08bc3eae236b5fd)
+  Thanks [@benjie](https://github.com/benjie)! - Disable multipass introspection
+  by default to avoid breaking changes
+
+- [#3273](https://github.com/graphile/crystal/pull/3273)
+  [`5a5490e`](https://github.com/graphile/crystal/commit/5a5490e2cff4c7c0df4c0a9d605027cffea30068)
+  Thanks [@benjie](https://github.com/benjie)! - Fix bug in identifier
+  generation for relations that traverse the same table twice.
+- Updated dependencies
+  [[`f4a54b8`](https://github.com/graphile/crystal/commit/f4a54b852193f15a880375110026b467615b524b),
+  [`a69dc10`](https://github.com/graphile/crystal/commit/a69dc107fdf6e1f1a0c33510233f59a56c76c9fe),
+  [`581dfed`](https://github.com/graphile/crystal/commit/581dfed305527b14d84c0ccf47173b05bda0a197),
+  [`8aa5408`](https://github.com/graphile/crystal/commit/8aa5408f9a31390f2335b9f18b7b1765ab087e83)]:
+  - pg-introspection@2.0.0
+
+## 5.2.2
+
+### Patch Changes
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729)
+  Thanks [@benjie](https://github.com/benjie)! - Stricter handling of falsy
+  values.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830)
+  Thanks [@benjie](https://github.com/benjie)! - Honour zero JWT expirations and
+  signing lifetimes.
+
+- Updated dependencies
+  [[`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729)]:
+  - graphile-config@1.1.3
+
+## 5.2.1
+
+### Patch Changes
+
+- [#3236](https://github.com/graphile/crystal/pull/3236)
+  [`5c60b56`](https://github.com/graphile/crystal/commit/5c60b565d3d49e1c96557ec5261638f8c31fa88a)
+  Thanks [@benjie](https://github.com/benjie)! - Fix index lookup.
+
+## 5.2.0
+
+### Minor Changes
+
+- [#3172](https://github.com/graphile/crystal/pull/3172)
+  [`ead97bc`](https://github.com/graphile/crystal/commit/ead97bc8071b2f4272ba8faf9ae86e302408359a)
+  Thanks [@benjie](https://github.com/benjie)! - `build.getGraphQLTypeByPgCodec`
+  now reflects input/output type based on variant; manual narrowing is no longer
+  required.
+
+- [#3192](https://github.com/graphile/crystal/pull/3192)
+  [`e8709d1`](https://github.com/graphile/crystal/commit/e8709d1ed9cf883d0a434d36915a1e1b82291f0a)
+  Thanks [@benjie](https://github.com/benjie)! - PgExecutor now groups similar
+  queries and runs them through the same connection, reducing the overhead from
+  multiple transaction handshakes and making better use of prepared statements
+  and similar optimizations. Reduces both parallelism and overhead, hopefully
+  netting an overall performance win with some potential per-request latency
+  trade-offs.
+
+- [#3173](https://github.com/graphile/crystal/pull/3173)
+  [`c7dfb07`](https://github.com/graphile/crystal/commit/c7dfb072592ac0a706b2a2b2d27307fe4db3fbbe)
+  Thanks [@benjie](https://github.com/benjie)! - Fixed @returnType for functions
+  returning setof (for lists and connections) - thanks @tsnobip!
+
+- [#3122](https://github.com/graphile/crystal/pull/3122)
+  [`7d10815`](https://github.com/graphile/crystal/commit/7d1081585f94f901cf05586fe06fc259618210fc)
+  Thanks [@benjie](https://github.com/benjie)! - Improves types in
+  `@dataplan/pg` around codecs, resources, nullability, range values, and
+  resource execution arguments. Adds support for PostGraphile Pro (V5) type
+  generation.
+
+  **NOTE**: `pgResource.execute(...)` no longer accepts `pgCodec` in the
+  arguments; it was always ignored internally because the parameter codec was
+  used, now we explicitly don't accept it. `{ step, name?, pgCodec }` &rarr;
+  `{ step, name? }`
+
+  The new PostGraphile Pro (V5) plugin can generate registry, plan resolver,
+  introspection (for smart tags) and other related types, and even supports
+  correct types across multiple PostGraphile schemas in the same TypeScript
+  environment. The generated-schema-aware types provide checked schema names,
+  tables, fields, arguments, nullability, and PostgreSQL resource types where
+  available, while preserving broad fallbacks when they are not.
+
+  With this plugin, many of the standard PostGraphile APIs can become more
+  strongly typed with minimal user input. If you only have one PostGraphile
+  instance then using the default generation should be picked up automatically
+  by most plugin helpers -- `extendSchema()`, `wrapPlans()` (for the
+  filter-based form of `wrapPlans()`, pass the `scope` property to options
+  rather than adding a generic, this allows the filter return type to still be
+  inferred automatically), `pgSmartTags()`, `changeNullability()`,
+  `addPgTableCondition()`, `addPgTableOrderBy()` -- and for manual plugins you
+  can use the `scopedPlugin(...)` helper to define your plugin. If you run
+  multiple schemas then you can pass a generic (e.g.
+  `extendSchema<"public-api">(...)`) to indicate the types to use.
+
+- [#3138](https://github.com/graphile/crystal/pull/3138)
+  [`3953e87`](https://github.com/graphile/crystal/commit/3953e87e72096281bb6b0edb8b3c96b6c05a8961)
+  Thanks [@benjie](https://github.com/benjie)! - Slightly more stable ordering
+  is used in schema construction, to make schemas ordering more stable. (Sadly,
+  introducing this is likely to change the order of your schema.)
+
+### Patch Changes
+
+- [#3109](https://github.com/graphile/crystal/pull/3109)
+  [`e991bd8`](https://github.com/graphile/crystal/commit/e991bd887243bb7cac6426e3e1c54e2ebb0ccc31)
+  Thanks [@benjaie](https://github.com/benjaie)! - Add groundwork for modified
+  PostgreSQL codecs keyed by type modifier and constraints, including base-codec
+  relationships for GraphQL type resolution.
+
+- [#3173](https://github.com/graphile/crystal/pull/3173)
+  [`901c0d1`](https://github.com/graphile/crystal/commit/901c0d1e508f445b03bf848fdf38793aaff2194a)
+  Thanks [@benjie](https://github.com/benjie)! - Fixes bug in "Reads and enables
+  pagination through a set of ..." message (Int4 -> Int, Int8 -> BigInt, honours
+  inflection for types, etc)
+
+- [#3193](https://github.com/graphile/crystal/pull/3193)
+  [`261078d`](https://github.com/graphile/crystal/commit/261078dc4839e00048e8bb6a8e27bb91374c56a0)
+  Thanks [@benjie](https://github.com/benjie)! - Don't pollute exports with a
+  new setting unless it's set
+
+- [#3132](https://github.com/graphile/crystal/pull/3132)
+  [`ce7a395`](https://github.com/graphile/crystal/commit/ce7a39548af4dfc830f63cdf00b7a669a01ccfcc)
+  Thanks [@copilot-swe-agent](https://github.com/apps/copilot-swe-agent)! -
+  Remove `stripInternal` from the shared TypeScript compiler options.
+  Previously, symbols tagged with `/** @internal */` were stripped from the
+  generated `.d.ts` declaration files; they will now be included. This makes
+  internal APIs visible in TypeScript but does not change any runtime behaviour.
+
+- [#3163](https://github.com/graphile/crystal/pull/3163)
+  [`92b3ddf`](https://github.com/graphile/crystal/commit/92b3ddfaac44b273757c263529b41fd7bd25aaeb)
+  Thanks [@benjie](https://github.com/benjie)! - `pgFieldResource` is now set on
+  the scope of more fields by PgCustomTypeFieldPlugin (making extension easier).
+
+- [#3172](https://github.com/graphile/crystal/pull/3172)
+  [`18bbd00`](https://github.com/graphile/crystal/commit/18bbd00b85dd32b248e5832bafa5d2202402c96c)
+  Thanks [@benjie](https://github.com/benjie)! - `build.getTypeMetaByName` now
+  returns a TypeScript union of TypeMeta that differentiates over
+  `{kind: "OBJECT" | "INTERFACE" | "UNION" | "SCALAR" | "ENUM" | "INPUT_OBJECT", ...}`,
+  allowing you to get a typed `scope` by simply asserting the `typeMeta.kind`
+  you're expecting.
+- Updated dependencies
+  [[`ce7a395`](https://github.com/graphile/crystal/commit/ce7a39548af4dfc830f63cdf00b7a669a01ccfcc)]:
+  - graphile-config@1.1.2
+  - pg-introspection@1.0.2
+  - pg-sql2@5.0.2
+
 ## 5.1.5
 
 ### Patch Changes

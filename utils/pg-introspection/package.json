@@ -1,6 +1,6 @@
 {
   "name": "pg-introspection",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "description": "Strongly typed PostgreSQL introspection library",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -8,7 +8,7 @@
     "update-raw-introspection-results": "node scripts/update-raw-introspection-results.mts",
     "prepack": "node ../../scripts/build-release.mts",
     "build-package": "yarn build",
-    "test": "node --experimental-strip-types --test",
+    "test": "tsc -b tsconfig.test.json && node --experimental-strip-types --test",
     "build": "tsc -b"
   },
   "repository": {
@@ -34,6 +34,7 @@
   },
   "homepage": "https://github.com/graphile/crystal/tree/main/utils/pg-introspection",
   "devDependencies": {
+    "@localrepo/test-helpers": "workspace:*",
     "@types/debug": "^4.1.12",
     "@types/jest": "^30.0.0",
     "@types/node": "^22.19.1",

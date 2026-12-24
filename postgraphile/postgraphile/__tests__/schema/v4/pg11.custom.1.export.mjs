@@ -65,94 +65,6 @@ const executor = new PgExecutor({
     });
   }
 });
-const alwaysAsIdentityIdentifier = sql.identifier("pg11", "always_as_identity");
-const alwaysAsIdentityCodec = recordCodec({
-  name: "alwaysAsIdentity",
-  identifier: alwaysAsIdentityIdentifier,
-  attributes: {
-    __proto__: null,
-    id: {
-      codec: TYPES.int,
-      notNull: true,
-      hasDefault: true,
-      extensions: {
-        isInsertable: false,
-        isUpdatable: false
-      }
-    },
-    t: {
-      codec: TYPES.text
-    }
-  },
-  extensions: {
-    isTableLike: true,
-    pg: {
-      serviceName: "main",
-      schemaName: "pg11",
-      name: "always_as_identity"
-    }
-  },
-  executor: executor
-});
-const byDefaultAsIdentityIdentifier = sql.identifier("pg11", "by_default_as_identity");
-const byDefaultAsIdentityCodec = recordCodec({
-  name: "byDefaultAsIdentity",
-  identifier: byDefaultAsIdentityIdentifier,
-  attributes: {
-    __proto__: null,
-    id: {
-      codec: TYPES.int,
-      notNull: true,
-      hasDefault: true
-    },
-    t: {
-      codec: TYPES.text
-    }
-  },
-  extensions: {
-    isTableLike: true,
-    pg: {
-      serviceName: "main",
-      schemaName: "pg11",
-      name: "by_default_as_identity"
-    }
-  },
-  executor: executor
-});
-const networkIdentifier = sql.identifier("pg11", "network");
-const networkCodec = recordCodec({
-  name: "network",
-  identifier: networkIdentifier,
-  attributes: {
-    __proto__: null,
-    id: {
-      codec: TYPES.int,
-      notNull: true,
-      hasDefault: true
-    },
-    inet: {
-      codec: TYPES.inet
-    },
-    cidr: {
-      codec: TYPES.cidr
-    },
-    macaddr: {
-      codec: TYPES.macaddr
-    },
-    macaddr8: {
-      codec: TYPES.macaddr8
-    }
-  },
-  extensions: {
-    isTableLike: true,
-    pg: {
-      serviceName: "main",
-      schemaName: "pg11",
-      name: "network"
-    }
-  },
-  executor: executor
-});
 const bigintDomainCodec = domainOfCodec(TYPES.bigint, "bigintDomain", sql.identifier("c", "bigint_domain"), {
   extensions: {
     pg: {
@@ -270,6 +182,94 @@ const domainConstrainedCompoundTypeCodec = domainOfCodec(compoundTypeCodec, "dom
     }
   }
 });
+const alwaysAsIdentityIdentifier = sql.identifier("pg11", "always_as_identity");
+const alwaysAsIdentityCodec = recordCodec({
+  name: "alwaysAsIdentity",
+  identifier: alwaysAsIdentityIdentifier,
+  attributes: {
+    __proto__: null,
+    id: {
+      codec: TYPES.int,
+      notNull: true,
+      hasDefault: true,
+      extensions: {
+        isInsertable: false,
+        isUpdatable: false
+      }
+    },
+    t: {
+      codec: TYPES.text
+    }
+  },
+  extensions: {
+    isTableLike: true,
+    pg: {
+      serviceName: "main",
+      schemaName: "pg11",
+      name: "always_as_identity"
+    }
+  },
+  executor: executor
+});
+const byDefaultAsIdentityIdentifier = sql.identifier("pg11", "by_default_as_identity");
+const byDefaultAsIdentityCodec = recordCodec({
+  name: "byDefaultAsIdentity",
+  identifier: byDefaultAsIdentityIdentifier,
+  attributes: {
+    __proto__: null,
+    id: {
+      codec: TYPES.int,
+      notNull: true,
+      hasDefault: true
+    },
+    t: {
+      codec: TYPES.text
+    }
+  },
+  extensions: {
+    isTableLike: true,
+    pg: {
+      serviceName: "main",
+      schemaName: "pg11",
+      name: "by_default_as_identity"
+    }
+  },
+  executor: executor
+});
+const networkIdentifier = sql.identifier("pg11", "network");
+const networkCodec = recordCodec({
+  name: "network",
+  identifier: networkIdentifier,
+  attributes: {
+    __proto__: null,
+    id: {
+      codec: TYPES.int,
+      notNull: true,
+      hasDefault: true
+    },
+    inet: {
+      codec: TYPES.inet
+    },
+    cidr: {
+      codec: TYPES.cidr
+    },
+    macaddr: {
+      codec: TYPES.macaddr
+    },
+    macaddr8: {
+      codec: TYPES.macaddr8
+    }
+  },
+  extensions: {
+    isTableLike: true,
+    pg: {
+      serviceName: "main",
+      schemaName: "pg11",
+      name: "network"
+    }
+  },
+  executor: executor
+});
 const typesIdentifier = sql.identifier("pg11", "types");
 const typesCodec = recordCodec({
   name: "types",
@@ -327,23 +327,17 @@ const registry = makeRegistry({
   },
   pgCodecs: {
     __proto__: null,
-    alwaysAsIdentity: alwaysAsIdentityCodec,
     int4: TYPES.int,
     text: TYPES.text,
-    byDefaultAsIdentity: byDefaultAsIdentityCodec,
-    network: networkCodec,
     inet: TYPES.inet,
     cidr: TYPES.cidr,
     macaddr: TYPES.macaddr,
     macaddr8: TYPES.macaddr8,
-    varchar: TYPES.varchar,
-    bpchar: TYPES.bpchar,
     regrole: TYPES.regrole,
     regnamespace: TYPES.regnamespace,
     bigintDomainArrayDomain: bigintDomainArrayDomainCodec,
     bigintDomain: bigintDomainCodec,
     int8: TYPES.bigint,
-    bigintDomainArray: bigintDomainArrayCodec,
     domainConstrainedCompoundType: domainConstrainedCompoundTypeCodec,
     compoundType: compoundTypeCodec,
     color: colorCodec,
@@ -351,346 +345,11 @@ const registry = makeRegistry({
     enumCaps: enumCapsCodec,
     enumWithEmptyString: enumWithEmptyStringCodec,
     interval: TYPES.interval,
-    types: typesCodec,
-    LetterAToDEnum: enumCodec({
-      name: "LetterAToDEnum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "A",
-        description: "The letter A"
-      }, {
-        value: "B",
-        description: "The letter B"
-      }, {
-        value: "C",
-        description: "The letter C"
-      }, {
-        value: "D",
-        description: "The letter D"
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "enum_tables",
-          tableName: "abcd",
-          constraintType: "p",
-          constraintName: "abcd_pkey"
-        },
-        tags: {
-          name: "LetterAToD"
-        }
-      }
-    }),
-    LetterAToDViaViewEnum: enumCodec({
-      name: "LetterAToDViaViewEnum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "A",
-        description: "The letter A"
-      }, {
-        value: "B",
-        description: "The letter B"
-      }, {
-        value: "C",
-        description: "The letter C"
-      }, {
-        value: "D",
-        description: "The letter D"
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "enum_tables",
-          tableName: "abcd_view",
-          constraintType: "p",
-          constraintName: "FAKE_enum_tables_abcd_view_primaryKey_5"
-        },
-        tags: {
-          name: "LetterAToDViaView"
-        }
-      }
-    }),
-    EmptyEnumEnum: enumCodec({
-      name: "EmptyEnumEnum",
-      identifier: TYPES.text.sqlType,
-      values: [],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "enum_tables",
-          tableName: "empty_enum",
-          constraintType: "p",
-          constraintName: "empty_enum_pkey"
-        },
-        tags: {
-          name: "EmptyEnum"
-        }
-      }
-    }),
-    EnumTheFirstEnum: enumCodec({
-      name: "EnumTheFirstEnum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "a1",
-        description: "Desc A1"
-      }, {
-        value: "a2",
-        description: "Desc A2"
-      }, {
-        value: "a3",
-        description: "Desc A3"
-      }, {
-        value: "a4",
-        description: "Desc A4"
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "enum_tables",
-          tableName: "lots_of_enums",
-          constraintType: "u",
-          constraintName: "enum_1"
-        },
-        tags: {
-          name: "EnumTheFirst"
-        }
-      }
-    }),
-    EnumTheSecondEnum: enumCodec({
-      name: "EnumTheSecondEnum",
-      identifier: TYPES.varchar.sqlType,
-      values: [{
-        value: "b1",
-        description: "Desc B1"
-      }, {
-        value: "b2",
-        description: "Desc B2"
-      }, {
-        value: "b3",
-        description: "Desc B3"
-      }, {
-        value: "b4",
-        description: "Desc B4"
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "enum_tables",
-          tableName: "lots_of_enums",
-          constraintType: "u",
-          constraintName: "enum_2"
-        },
-        tags: {
-          name: "EnumTheSecond"
-        }
-      }
-    }),
-    LotsOfEnumsEnum3Enum: enumCodec({
-      name: "LotsOfEnumsEnum3Enum",
-      identifier: TYPES.bpchar.sqlType,
-      values: [{
-        value: "c1",
-        description: "Desc C1"
-      }, {
-        value: "c2",
-        description: "Desc C2"
-      }, {
-        value: "c3",
-        description: "Desc C3"
-      }, {
-        value: "c4",
-        description: "Desc C4"
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "enum_tables",
-          tableName: "lots_of_enums",
-          constraintType: "u",
-          constraintName: "enum_3"
-        },
-        tags: {
-          name: "LotsOfEnumsEnum3"
-        }
-      }
-    }),
-    LotsOfEnumsEnum4Enum: enumCodec({
-      name: "LotsOfEnumsEnum4Enum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "d1",
-        description: "Desc D1"
-      }, {
-        value: "d2",
-        description: "Desc D2"
-      }, {
-        value: "d3",
-        description: "Desc D3"
-      }, {
-        value: "d4",
-        description: "Desc D4"
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "enum_tables",
-          tableName: "lots_of_enums",
-          constraintType: "u",
-          constraintName: "enum_4"
-        },
-        tags: {
-          name: "LotsOfEnumsEnum4"
-        }
-      }
-    }),
-    SimpleEnumEnum: enumCodec({
-      name: "SimpleEnumEnum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "Foo",
-        description: "The first metasyntactic variable"
-      }, {
-        value: "Bar",
-        description: null
-      }, {
-        value: "Baz",
-        description: "The third metasyntactic variable, very similar to its predecessor"
-      }, {
-        value: "Qux",
-        description: null
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "enum_tables",
-          tableName: "simple_enum",
-          constraintType: "p",
-          constraintName: "simple_enum_pkey"
-        },
-        tags: {
-          name: "SimpleEnum"
-        }
-      }
-    }),
-    EntityKindsEnum: enumCodec({
-      name: "EntityKindsEnum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "photos",
-        description: undefined
-      }, {
-        value: "locations",
-        description: undefined
-      }, {
-        value: "profiles",
-        description: undefined
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "partitions",
-          tableName: "entity_kinds",
-          constraintType: "p",
-          constraintName: "entity_kinds_pkey"
-        },
-        tags: {
-          name: "EntityKinds"
-        }
-      }
-    }),
-    EnumTableTransportationEnum: enumCodec({
-      name: "EnumTableTransportationEnum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "CAR",
-        description: undefined
-      }, {
-        value: "BIKE",
-        description: undefined
-      }, {
-        value: "SUBWAY",
-        description: undefined
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "function_returning_enum",
-          tableName: "enum_table",
-          constraintType: "u",
-          constraintName: "transportation_enum"
-        },
-        tags: {
-          name: "EnumTableTransportation"
-        }
-      }
-    }),
-    LengthStatusEnum: enumCodec({
-      name: "LengthStatusEnum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "ok",
-        description: undefined
-      }, {
-        value: "too_short",
-        description: undefined
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "function_returning_enum",
-          tableName: "length_status",
-          constraintType: "p",
-          constraintName: "length_status_pkey"
-        },
-        tags: {
-          name: "LengthStatus"
-        }
-      }
-    }),
-    StageOptionsEnum: enumCodec({
-      name: "StageOptionsEnum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "pending",
-        description: undefined
-      }, {
-        value: "round 1",
-        description: undefined
-      }, {
-        value: "round 2",
-        description: undefined
-      }, {
-        value: "rejected",
-        description: undefined
-      }, {
-        value: "hired",
-        description: undefined
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "function_returning_enum",
-          tableName: "stage_options",
-          constraintType: "p",
-          constraintName: "stage_options_pkey"
-        },
-        tags: {
-          name: "StageOptions"
-        }
-      }
-    })
+    bigintDomainArray: bigintDomainArrayCodec,
+    alwaysAsIdentity: alwaysAsIdentityCodec,
+    byDefaultAsIdentity: byDefaultAsIdentityCodec,
+    network: networkCodec,
+    types: typesCodec
   },
   pgResources: {
     __proto__: null,

@@ -11,6 +11,7 @@ import type {
 } from "graphql";
 import type { ObjMap } from "graphql/jsutils/ObjMap.js";
 
+import { defineBatchExecutor } from "./batch/defineBatchExecutor.ts";
 import { promiseWithResolve } from "./promiseWithResolve.ts";
 import type { __InputDynamicScalarStep } from "./steps/__inputDynamicScalar.ts";
 import type { DataFromObjectSteps } from "./steps/object.ts";
@@ -82,6 +83,7 @@ import type {
   BaseGraphQLRootValue,
   BaseGraphQLVariables,
   BatchExecutionValue,
+  BatchExecutor,
   CacheByOperationEntry,
   DataFromStep,
   EnumValueApplyResolver,
@@ -141,6 +143,7 @@ import { getGrafastMiddleware } from "./middleware.ts";
 import type { Multistep, UnwrapMultistep } from "./multistep.ts";
 import { multistep } from "./multistep.ts";
 import { getNullableInputTypeAtPath } from "./operationPlan-input.ts";
+import { prepare } from "./plan.ts";
 import type { ListCapableStep, ListLikeStep, ObjectLikeStep } from "./step.ts";
 import {
   assertExecutableStep,
@@ -320,6 +323,7 @@ export type {
   BaseGraphQLRootValue,
   BaseGraphQLVariables,
   BatchExecutionValue,
+  BatchExecutor,
   ConnectionHandlingResult,
   ConnectionHandlingStep,
   ConnectionOptimizedStep,
@@ -540,6 +544,7 @@ export {
   OperationPlan,
   operationPlan,
   partitionByIndex,
+  prepare,
   promiseWithResolve,
   proxy,
   ProxyStep,
@@ -573,9 +578,12 @@ export {
   UnbatchedStep,
   variableValues,
 };
+export { defineBatchExecutor };
+
 export type { PromiseWithResolve } from "./promiseWithResolve.ts";
 
 exportAsMany("grafast", {
+  defineBatchExecutor,
   exportAs,
   promiseWithResolve,
   exportAsMany,
@@ -583,6 +591,7 @@ exportAsMany("grafast", {
   makeGrafastSchema,
   OperationPlan,
   execute,
+  prepare,
   getNullableInputTypeAtPath,
   getGrafastMiddleware,
   grafast,

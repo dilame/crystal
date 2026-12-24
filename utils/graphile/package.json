@@ -1,6 +1,6 @@
 {
   "name": "graphile",
-  "version": "5.1.0",
+  "version": "5.1.1",
   "description": "Swiss army knife for dealing with all things Graphile",
   "main": "dist/index.js",
   "bin": "dist/cli-run.js",
@@ -8,7 +8,7 @@
   "scripts": {
     "prepack": "node ../../scripts/build-release.mts",
     "build-package": "yarn build",
-    "test": "true",
+    "test": "node --test",
     "build": "tsc -b"
   },
   "repository": {
@@ -36,7 +36,7 @@
     "@typescript/vfs": "^1.6.2",
     "chalk": "^4.1.2",
     "graphile-config": "workspace:^",
-    "source-map-js": "^1.2.1",
+    "source-map-js": "^1.2.2",
     "tslib": "^2.8.1",
     "typescript": "^5.9.3"
   },

@@ -20,11 +20,18 @@ import {
 import type { SQLRawValue } from "pg-sql2";
 
 import { formatSQLForDebugging } from "./formatSQLForDebugging.ts";
+import { setFind } from "./utils.ts";
+
+const DEFAULT_MAX_CLIENT_QUEUES = 3;
 
 const LOOK_DOWN = "👇".repeat(30);
 const LOOK_UP = "👆".repeat(30);
 
 const $$FINISHED: unique symbol = Symbol("finished");
+
+type TextAndValues = string & { brand?: "TextAndValues" };
+type IdentifiersJSON = string & { brand?: "IdentifiersJSON" };
+type CacheForQuery = Map<IdentifiersJSON, PromiseWithResolvers<any[]>>;
 
 class Wrapped<T extends Error | typeof $$FINISHED = Error | typeof $$FINISHED> {
   public originalValue: T;
@@ -120,7 +127,9 @@ export interface PgClient {
   withTransaction<T>(callback: (client: this) => Promise<T>): Promise<T>;
 }
 
-export interface WithPgClient<TPgClient extends PgClient = PgClient> {
+export interface WithPgClient<
+  TPgClient extends PgClient = GraphileConfig.DataplanPgClient,
+> {
   <T>(
     pgSettings: Record<string, string | undefined> | null,
     callback: (client: TPgClient) => T | Promise<T>,
@@ -129,9 +138,16 @@ export interface WithPgClient<TPgClient extends PgClient = PgClient> {
   release?(): PromiseOrDirect<void>;
 }
 
+/**
+ * The identity of this object scopes in-flight client queues and cached reads.
+ * With `PgExecutorOptions.store`, cached reads are also scoped to that store.
+ * Built-in steps use execution metadata as the store, so subscription events
+ * and mutation fields have separate caches even when sharing this context.
+ * Callers omitting the store must use a new context when fresh reads are needed.
+ */
 export type PgExecutorContext<
   TSettings = any,
-  TPgClient extends PgClient = PgClient,
+  TPgClient extends PgClient = GraphileConfig.DataplanPgClient,
 > = {
   pgSettings: TSettings;
   withPgClient: WithPgClient<TPgClient>;
@@ -140,29 +156,140 @@ export type PgExecutorContext<
 /** @deprecated Please use `Step<PgExecutorContext<TSettings>>` instead */
 export type PgExecutorContextPlans<
   TSettings = any,
-  TPgClient extends PgClient = PgClient,
+  TPgClient extends PgClient = GraphileConfig.DataplanPgClient,
 > = {
   pgSettings: ExecutableStep<TSettings>;
   withPgClient: ExecutableStep<WithPgClient<TPgClient>>;
 };
 
 export type PgExecutorInput<TInput> = {
+  /** The context is how we'd handle different connections with different claims */
   context: PgExecutorContext;
   queryValues: ReadonlyArray<TInput>;
 };
 
 export type PgExecutorOptions = {
+  /** Execution-local cache scope; defaults to context-scoped caching. */
+  store?: object;
   text: string;
   rawSqlValues: Array<SQLRawValue>;
   identifierIndex?: number | null;
   name?: string;
+  /**
+   * Execution requests that share the same affinity hint that they should be
+   * executed on the same connection.
+   */
+  affinity?: symbol;
   eventEmitter: ExecutionEventEmitter | undefined;
   useTransaction?: boolean;
 };
 
-export type PgExecutorMutationOptions = {
-  context: PgExecutorContext;
+type QueuedQuery = {
+  name: string | undefined;
+  affinity: symbol | undefined;
+  signature: string;
+  next: QueuedQuery | undefined;
   text: string;
+  values: ReadonlyArray<SQLRawValue>;
+  publish: PublishFunction | undefined;
+  resolve: (result: PgClientResult<any>) => void;
+  reject: (error: unknown) => void;
+};
+
+type QueryQueue = {
+  /** WARNING: This grows until the queue is released; queues are expected to be short-lived. */
+  names: Set<string>;
+  /** WARNING: This grows until the queue is released; queues are expected to be short-lived. */
+  affinities: Set<symbol>;
+  /** WARNING: This grows until the queue is released; queues are expected to be short-lived. */
+  signatures: Set<string>;
+  closed: boolean;
+  first: QueuedQuery | undefined;
+  last: QueuedQuery | undefined;
+};
+
+type QueryQueueState = {
+  queues: Set<QueryQueue>;
+  pending: QueuedQuery[];
+};
+
+function getSignature(text: string): string {
+  return text; // TODO: make signature smarter
+}
+
+function queueMatches(
+  queue: QueryQueue,
+  item: Pick<QueuedQuery, "name" | "signature" | "affinity">,
+): boolean {
+  if (queue.closed) return false;
+  return (
+    (item.name !== undefined && queue.names.has(item.name)) ||
+    (item.affinity !== undefined && queue.affinities.has(item.affinity)) ||
+    queue.signatures.has(item.signature)
+  );
+}
+
+function addToQueue(
+  queue: QueryQueue,
+  item: QueuedQuery,
+  justSignatures = false,
+): void {
+  if (item.name !== undefined) queue.names.add(item.name);
+  if (item.affinity !== undefined) queue.affinities.add(item.affinity);
+  queue.signatures.add(item.signature);
+  if (justSignatures === false) {
+    if (queue.last !== undefined) queue.last.next = item;
+    else queue.first = item;
+    queue.last = item;
+  }
+}
+
+function takeFromQueue(queue: QueryQueue): QueuedQuery | undefined {
+  const item = queue.first;
+  if (item === undefined) return undefined;
+  queue.first = item.next;
+  if (queue.first === undefined) queue.last = undefined;
+  item.next = undefined;
+  return item;
+}
+
+function takePending(
+  queue: QueryQueue,
+  pending: QueuedQuery[],
+  skipAddingToQueue: boolean,
+): QueuedQuery | undefined {
+  const l = pending.length;
+  if (l === 0) return undefined;
+  const first = pending[0]!;
+  addToQueue(queue, first, skipAddingToQueue);
+
+  // Compact in place, preserving FIFO order for both matching and remaining
+  // work. A newly matched item may make further names/signatures/affinities eligible.
+  let remaining = 0;
+  for (let i = 1; i < l; i++) {
+    const item = pending[i];
+    if (queueMatches(queue, item)) {
+      addToQueue(queue, item);
+    } else {
+      pending[remaining++] = item;
+    }
+  }
+  // Truncate
+  pending.length = remaining;
+  return first;
+}
+
+export type PgExecutorMutationOptions = {
+  /** The cache scope used by reads in this execution. */
+  store?: object;
+  context: PgExecutorContext;
+  /** @defaultValue `true` */
+  useTransaction?: boolean;
+};
+type DeprecatedPgExecutorMutationOptions = PgExecutorMutationOptions & {
+  /** @deprecated Pass a callback instead. */
+  text: string;
+  /** @deprecated Pass a callback instead. */
   values: ReadonlyArray<SQLRawValue>;
 };
 
@@ -179,18 +306,47 @@ export type PgExecutorSubscribeOptions = {
  * caching.
  */
 export class PgExecutor<const TName extends string = string, TSettings = any> {
+  private readonly batchCacheTokens = new WeakMap<PgExecutorContext, object>();
+
+  /** Identifies the current read cache generation for cross-step batching. */
+  public getBatchCacheToken(context: PgExecutorContext): object {
+    let token = this.batchCacheTokens.get(context);
+    if (token === undefined) {
+      /* Empty identity token; only reference equality matters. */
+      token = Object.create(null) as object;
+      this.batchCacheTokens.set(context, token);
+    }
+    return token;
+  }
+
+  /** Shared execution metadata for PostgreSQL read caches. */
+  public static readonly metaKey = Symbol("PgExecutor cache");
   public name: TName;
   private contextCallback: () => Step<PgExecutorContext<TSettings>>;
+  private maxClientQueues: number;
   private $$cache: symbol;
+  private _cache: WeakMap<
+    object,
+    WeakMap<object, LRU<TextAndValues, CacheForQuery>>
+  >;
+  private queryQueues: WeakMap<PgExecutorContext, QueryQueueState>;
 
   constructor(options: {
     name: TName;
     context: () => Step<PgExecutorContext<TSettings>>;
+    maxClientQueues?: number;
   }) {
-    const { name, context } = options;
+    const {
+      name,
+      context,
+      maxClientQueues = DEFAULT_MAX_CLIENT_QUEUES,
+    } = options;
     this.name = name;
-    this.$$cache = Symbol(this.name + "_cache");
     this.contextCallback = context;
+    this.maxClientQueues = maxClientQueues;
+    this.$$cache = Symbol(this.name + "_cache");
+    this._cache = new WeakMap();
+    this.queryQueues = new WeakMap();
   }
 
   public toString(): string {
@@ -202,13 +358,14 @@ export class PgExecutor<const TName extends string = string, TSettings = any> {
     return this.contextCallback();
   }
 
-  private async _executeWithClient<TData>(
-    client: PgClient,
+  /** @internal */
+  public async _executeWithClient<TData>(
+    client: GraphileConfig.DataplanPgClient,
     text: string,
     values: ReadonlyArray<SQLRawValue>,
-    name?: string,
-    publish?: PublishFunction,
-    isMutation = false,
+    name: string | undefined,
+    publish: PublishFunction | undefined,
+    isMutation: boolean,
   ): Promise<PgClientResult<TData>> {
     let queryResult: PgClientResult<TData> | null = null,
       error: any = null;
@@ -221,7 +378,10 @@ export class PgExecutor<const TName extends string = string, TSettings = any> {
         name,
       });
     } catch (e) {
-      error = e;
+      const hasReason = Boolean(e);
+      error = hasReason
+        ? e
+        : new Error("PostgreSQL query failed without an error", { cause: e });
     }
     const end = process.hrtime.bigint();
     // TODO: this should be based on the headers of the incoming request
@@ -229,7 +389,7 @@ export class PgExecutor<const TName extends string = string, TSettings = any> {
     const explainAnalyzeSafe =
       shouldExplain && !isMutation && /^\s*select/i.test(text);
     let explain: string | undefined = undefined;
-    if (shouldExplain && !error) {
+    if (shouldExplain && error == null) {
       const explainResult = await client.query<{ 0: string }>({
         text: `EXPLAIN (${
           explainAnalyzeSafe ? "ANALYZE, " : ""
@@ -285,7 +445,7 @@ export class PgExecutor<const TName extends string = string, TSettings = any> {
 %o
 
 ${
-  error
+  error != null
     ? `\
 # ERROR:
 %o%s`
@@ -309,8 +469,8 @@ ${duration}
         LOOK_DOWN,
         formatSQLForDebugging(text, error),
         values,
-        error ? error : rowResults,
-        error
+        error ?? rowResults,
+        error != null
           ? ""
           : notices?.length
             ? notices
@@ -325,7 +485,7 @@ ${duration}
         explain ??
           (shouldExplain
             ? `(Explain disabled ${
-                error ? "due to error" : "due to unknown reason"
+                error != null ? "due to error" : "due to unknown reason"
               })`
             : `(Use 'DEBUG="@dataplan/pg:PgExecutor:explain"' to enable explain)`),
         LOOK_UP,
@@ -334,7 +494,7 @@ ${duration}
     if (publish !== undefined) {
       publish(text, name, explain);
     }
-    if (error) {
+    if (error != null) {
       throw error;
     }
     if (!queryResult) {
@@ -348,15 +508,156 @@ ${duration}
     context: PgExecutorContext,
     text: string,
     values: ReadonlyArray<SQLRawValue>,
-    name?: string,
-    publish?: PublishFunction,
+    name: string | undefined,
+    publish: PublishFunction | undefined,
   ) {
     // PERF: we could probably make this more efficient by grouping the
     // deferreds further, DataLoader-style, and running one SQL query for
     // everything.
     return await context.withPgClient(context.pgSettings, (client) =>
-      this._executeWithClient<TData>(client, text, values, name, publish),
+      this._executeWithClient<TData>(
+        client,
+        text,
+        values,
+        name,
+        publish,
+        false,
+      ),
     );
+  }
+
+  private getQueueState(context: PgExecutorContext) {
+    const existing = this.queryQueues.get(context);
+    if (existing) {
+      return existing;
+    }
+    const state: QueryQueueState = { queues: new Set(), pending: [] };
+    this.queryQueues.set(context, state);
+    return state;
+  }
+
+  private _executeQueued<TData>(
+    context: PgExecutorContext,
+    text: string,
+    values: ReadonlyArray<SQLRawValue>,
+    name: string | undefined,
+    publish: PublishFunction | undefined,
+    affinity: symbol | undefined,
+  ): Promise<PgClientResult<TData>> {
+    return new Promise<PgClientResult<TData>>((resolve, reject) => {
+      const item: QueuedQuery = {
+        name,
+        affinity,
+        signature: getSignature(text),
+        next: undefined,
+        text,
+        values,
+        publish,
+        resolve,
+        reject,
+      };
+
+      const state = this.getQueueState(context);
+      const { queues } = state;
+      let queue = setFind(queues, (q) => queueMatches(q, item));
+      if (queue === undefined && queues.size < this.maxClientQueues) {
+        const newQueue: QueryQueue = {
+          names: new Set(),
+          affinities: new Set(),
+          signatures: new Set(),
+          closed: false,
+          first: undefined,
+          last: undefined,
+        };
+        queue = newQueue;
+        queues.add(newQueue);
+        // Wait one microtask so other ready steps can join before borrowing.
+        queueMicrotask(
+          () => void this._drainQueryQueue(context, newQueue, state),
+        );
+      }
+
+      if (queue) {
+        addToQueue(queue, item);
+      } else {
+        state.pending.push(item);
+      }
+    });
+  }
+
+  private async _drainQueryQueue(
+    context: PgExecutorContext,
+    queue: QueryQueue,
+    state: QueryQueueState,
+  ): Promise<void> {
+    const { queues, pending } = state;
+    try {
+      while (
+        queue.first !== undefined ||
+        takePending(queue, pending, false) !== undefined
+      ) {
+        let firstItemTaken = false;
+        try {
+          await context.withPgClient(context.pgSettings, async (client) => {
+            while (true) {
+              let item = takeFromQueue(queue);
+              if (item === undefined) {
+                item = takePending(queue, pending, true);
+                if (item === undefined) break;
+              }
+              try {
+                firstItemTaken = true;
+                const result = await this._executeWithClient(
+                  client,
+                  item.text,
+                  item.values,
+                  item.name,
+                  item.publish,
+                  false,
+                );
+                item.resolve(result);
+              } catch (error) {
+                item.reject(error);
+                // The adapter must roll back before we run another query.
+                throw error;
+              }
+            }
+          });
+        } catch (error) {
+          if (!firstItemTaken) {
+            // Connection acquisition or setup failed; a fresh lease is not
+            // known to help, so reject the remaining work.
+            let item: QueuedQuery | undefined;
+            while ((item = takeFromQueue(queue)) !== undefined) {
+              item.reject(error);
+            }
+            // Other queues can still drain pending work. If this is the last
+            // queue, nothing else can take it, so reject it too.
+            if (queues.size === 1) {
+              const toReject = pending.splice(0);
+              for (const item of toReject) {
+                item.reject(error);
+              }
+            }
+            // Cannot continue
+            break;
+          } else {
+            // After an SQL or COMMIT error, the adapter has released the
+            // client. The remaining work gets a new client on the next loop.
+          }
+        }
+      }
+    } finally {
+      queue.closed = true;
+      queues.delete(queue);
+      if (queue.first !== undefined || queue.last !== undefined) {
+        console.error(
+          `Fatal @dataplan/pg consistency error: queue completed but still thinks it has a first or last item`,
+        );
+        process.exit(1);
+      }
+      if (queues.size === 0) this.queryQueues.delete(context);
+    }
   }
 
   private withTransaction<T>(
@@ -366,7 +667,14 @@ ${duration}
     return context.withPgClient<T>(context.pgSettings, (baseClient) =>
       baseClient.withTransaction((transactionClient) => {
         const execute: ExecuteFunction = (text, values) =>
-          this._executeWithClient(transactionClient, text, values);
+          this._executeWithClient(
+            transactionClient,
+            text,
+            values,
+            undefined, // TODO: add 'name' to args?
+            undefined,
+            false,
+          );
         return callback(execute);
       }),
     );
@@ -405,7 +713,7 @@ ${duration}
   ): Promise<{
     values: GrafastValuesList<ReadonlyArray<TOutput>>;
   }> {
-    const { rawSqlValues, identifierIndex, eventEmitter } = common;
+    const { rawSqlValues, identifierIndex, eventEmitter, store } = common;
 
     const publishExecute: PublishFunction | undefined = eventEmitter
       ? (text, name, explain) => {
@@ -460,22 +768,12 @@ ${duration}
 
     // For each context, run the relevant fetches
     const promises: Promise<void>[] = [];
-    type TextAndValues = string & { brand?: "TextAndValues" };
-    type IdentifiersJSON = string & { brand?: "IdentifiersJSON" };
-    type CacheForQuery = Map<IdentifiersJSON, PromiseWithResolvers<any[]>>;
     for (const [batchContext, batch] of batches) {
       const context = batchContext as typeof batchContext &
         Record<symbol, LRU<TextAndValues, CacheForQuery> | undefined>;
       promises.push(
         (async () => {
-          let cacheForContext = useCache ? context[this.$$cache] : undefined;
-          if (cacheForContext === undefined) {
-            cacheForContext = new LRU({ maxLength: 500 /* SQL queries */ });
-            if (useCache) {
-              context[this.$$cache] = cacheForContext;
-            }
-          }
-
+          const cacheForContext = this.cacheFor(useCache, store, context);
           const textAndValues = `${common.text}\n${JSON.stringify(rawSqlValues)}`;
           let cacheForQuery = cacheForContext.get(textAndValues);
           if (!cacheForQuery) {
@@ -549,18 +847,34 @@ ${duration}
               // deferreds further, DataLoader-style, and running one SQL query for
               // everything.
               const queryResult = common.useTransaction
-                ? await this.executeMutation<TOutput>({
-                    context,
-                    text,
-                    values: sqlValues,
-                  })
-                : await this._execute<TOutput>(
-                    context,
-                    text,
-                    sqlValues,
-                    name,
-                    publishExecute,
-                  );
+                ? await this.executeMutation<PgClientResult<TOutput>>(
+                    { context, store, useTransaction: common.useTransaction },
+                    (client) =>
+                      this._executeWithClient(
+                        client,
+                        text,
+                        sqlValues,
+                        undefined,
+                        undefined,
+                        true,
+                      ),
+                  )
+                : useCache
+                  ? await this._executeQueued<TOutput>(
+                      context,
+                      text,
+                      sqlValues,
+                      name,
+                      publishExecute,
+                      common.affinity,
+                    )
+                  : await this._execute<TOutput>(
+                      context,
+                      text,
+                      sqlValues,
+                      name,
+                      publishExecute,
+                    );
               const { rows } = queryResult;
               const groups: { [valueIndex: number]: any[] } =
                 Object.create(null);
@@ -585,7 +899,8 @@ ${duration}
           } catch (e) {
             // This block guarantees that all remainingDeferreds will be
             // rejected - we don't want defers hanging around!
-            remainingDeferreds.forEach((d) => {
+            remainingDeferreds.forEach((d, i) => {
+              scopedCache.delete(remaining[i] as IdentifiersJSON);
               try {
                 d.reject(e);
               } catch (e2) {
@@ -934,29 +1249,93 @@ ${duration}
     };
   }
 
-  public async executeMutation<TData>(
+  public executeMutation<T>(
     options: PgExecutorMutationOptions,
-  ): Promise<PgClientResult<TData>> {
-    const { context, text, values } = options;
+    callback: (client: GraphileConfig.DataplanPgClient) => Promise<T>,
+  ): Promise<T>;
+  /** @deprecated Pass a callback as the second argument instead. */
+  public executeMutation<TData>(
+    options: DeprecatedPgExecutorMutationOptions,
+  ): Promise<PgClientResult<TData>>;
+  public async executeMutation<T>(
+    options: PgExecutorMutationOptions,
+    maybeCallback?: (client: GraphileConfig.DataplanPgClient) => Promise<T>,
+  ): Promise<T> {
+    const { context, store, useTransaction } = options;
     const { withPgClient, pgSettings } = context;
+    let callback: (client: GraphileConfig.DataplanPgClient) => Promise<T>;
+    if (maybeCallback != null) {
+      callback = maybeCallback;
+    } else {
+      const { text, values } = options as DeprecatedPgExecutorMutationOptions;
+      if (text === undefined || values === undefined) {
+        throw new Error("PgExecutor.executeMutation requires a callback.");
+      }
+      callback = (client) =>
+        this._executeWithClient(
+          client,
+          text,
+          values,
+          undefined,
+          undefined,
+          true,
+        ) as Promise<T>;
+    }
 
-    // We don't explicitly need a transaction for mutations
-    const queryResult = await withPgClient(pgSettings, (client) =>
-      this._executeWithClient<TData>(
-        client,
-        text,
-        values,
-        undefined,
-        undefined,
-        true,
-      ),
+    // We don't explicitly need a transaction for mutations; but for safety
+    // create one unless caller opts out.
+    const result = await withPgClient(
+      pgSettings,
+      useTransaction === false
+        ? callback
+        : (client) => client.withTransaction(callback),
     );
     // PERF: we could probably make this more efficient rather than blowing away the entire cache!
     // Wipe the cache since a mutation succeeded.
+    this.batchCacheTokens.delete(context);
     (context as any)[this.$$cache]?.reset();
+    if (store != null) {
+      this._cache.get(store)?.get(context)?.reset();
+    }
 
-    return queryResult;
+    return result;
+  }
+
+  private cacheFor(
+    useCache: boolean,
+    store: object | undefined,
+    context: {
+      [key in symbol]?: LRU<TextAndValues, CacheForQuery> | undefined;
+    },
+  ) {
+    if (!useCache) {
+      return newCache();
+    } else if (store != null) {
+      let cacheForStore = this._cache.get(store);
+      if (!cacheForStore) {
+        cacheForStore = new WeakMap();
+        this._cache.set(store, cacheForStore);
+      }
+      let cacheForContext = cacheForStore.get(context);
+      if (!cacheForContext) {
+        cacheForContext = newCache();
+        cacheForStore.set(context, cacheForContext);
+      }
+      return cacheForContext;
+    } else {
+      let cacheForContext = context[this.$$cache];
+      if (cacheForContext === undefined) {
+        cacheForContext = newCache();
+        context[this.$$cache] = cacheForContext;
+      }
+      return cacheForContext;
+    }
   }
 }
-
 exportAs("@dataplan/pg", PgExecutor, "PgExecutor");
+
+function newCache() {
+  return new LRU<TextAndValues, CacheForQuery>({
+    maxLength: 500 /* SQL queries */,
+  });
+}

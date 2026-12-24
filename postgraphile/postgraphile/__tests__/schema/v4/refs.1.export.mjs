@@ -1,4 +1,4 @@
-import { PgExecutor, TYPES, assertPgClassSingleStep, enumCodec, makeRegistry, recordCodec, sqlValueWithCodec } from "@dataplan/pg";
+import { PgExecutor, TYPES, assertPgClassSingleStep, makeRegistry, recordCodec, sqlValueWithCodec } from "@dataplan/pg";
 import { ConnectionStep, access, connection, constant, context, get as get2, inhibitOnNull, inspect, lambda, list, makeDecodeNodeId, makeGrafastSchema, markSyncAndSafe, object } from "grafast";
 import { GraphQLError, Kind } from "graphql";
 import { sql } from "pg-sql2";
@@ -317,47 +317,6 @@ const book_editors_resourceOptionsConfig = {
   },
   uniques: book_editorsUniques
 };
-const peopleUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
-const people_resourceOptionsConfig = {
-  executor: executor,
-  name: "people",
-  identifier: "main.refs.people",
-  from: peopleIdentifier,
-  codec: peopleCodec,
-  extensions: {
-    pg: {
-      serviceName: "main",
-      schemaName: "refs",
-      name: "people"
-    }
-  },
-  uniques: peopleUniques
-};
-const postsUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}];
-const posts_resourceOptionsConfig = {
-  executor: executor,
-  name: "posts",
-  identifier: "main.refs.posts",
-  from: postsIdentifier,
-  codec: postsCodec,
-  extensions: {
-    pg: {
-      serviceName: "main",
-      schemaName: "refs",
-      name: "posts"
-    },
-    tags: {
-      ref: "author via:(user_id)->people(id) singular"
-    }
-  },
-  uniques: postsUniques
-};
 const booksUniques = [{
   attributes: ["id"],
   isPrimary: true
@@ -402,6 +361,47 @@ const pen_names_resourceOptionsConfig = {
   },
   uniques: pen_namesUniques
 };
+const peopleUniques = [{
+  attributes: ["id"],
+  isPrimary: true
+}];
+const people_resourceOptionsConfig = {
+  executor: executor,
+  name: "people",
+  identifier: "main.refs.people",
+  from: peopleIdentifier,
+  codec: peopleCodec,
+  extensions: {
+    pg: {
+      serviceName: "main",
+      schemaName: "refs",
+      name: "people"
+    }
+  },
+  uniques: peopleUniques
+};
+const postsUniques = [{
+  attributes: ["id"],
+  isPrimary: true
+}];
+const posts_resourceOptionsConfig = {
+  executor: executor,
+  name: "posts",
+  identifier: "main.refs.posts",
+  from: postsIdentifier,
+  codec: postsCodec,
+  extensions: {
+    pg: {
+      serviceName: "main",
+      schemaName: "refs",
+      name: "posts"
+    },
+    tags: {
+      ref: "author via:(user_id)->people(id) singular"
+    }
+  },
+  uniques: postsUniques
+};
 const registry = makeRegistry({
   pgExecutors: {
     __proto__: null,
@@ -409,364 +409,23 @@ const registry = makeRegistry({
   },
   pgCodecs: {
     __proto__: null,
-    text: TYPES.text,
-    varchar: TYPES.varchar,
-    bpchar: TYPES.bpchar,
     int4: TYPES.int,
+    text: TYPES.text,
     bookAuthors: bookAuthorsCodec,
     bookEditors: bookEditorsCodec,
     books: booksCodec,
     penNames: penNamesCodec,
     people: peopleCodec,
-    posts: postsCodec,
-    LetterAToDEnum: enumCodec({
-      name: "LetterAToDEnum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "A",
-        description: "The letter A"
-      }, {
-        value: "B",
-        description: "The letter B"
-      }, {
-        value: "C",
-        description: "The letter C"
-      }, {
-        value: "D",
-        description: "The letter D"
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "enum_tables",
-          tableName: "abcd",
-          constraintType: "p",
-          constraintName: "abcd_pkey"
-        },
-        tags: {
-          name: "LetterAToD"
-        }
-      }
-    }),
-    LetterAToDViaViewEnum: enumCodec({
-      name: "LetterAToDViaViewEnum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "A",
-        description: "The letter A"
-      }, {
-        value: "B",
-        description: "The letter B"
-      }, {
-        value: "C",
-        description: "The letter C"
-      }, {
-        value: "D",
-        description: "The letter D"
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "enum_tables",
-          tableName: "abcd_view",
-          constraintType: "p",
-          constraintName: "FAKE_enum_tables_abcd_view_primaryKey_5"
-        },
-        tags: {
-          name: "LetterAToDViaView"
-        }
-      }
-    }),
-    EmptyEnumEnum: enumCodec({
-      name: "EmptyEnumEnum",
-      identifier: TYPES.text.sqlType,
-      values: [],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "enum_tables",
-          tableName: "empty_enum",
-          constraintType: "p",
-          constraintName: "empty_enum_pkey"
-        },
-        tags: {
-          name: "EmptyEnum"
-        }
-      }
-    }),
-    EnumTheFirstEnum: enumCodec({
-      name: "EnumTheFirstEnum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "a1",
-        description: "Desc A1"
-      }, {
-        value: "a2",
-        description: "Desc A2"
-      }, {
-        value: "a3",
-        description: "Desc A3"
-      }, {
-        value: "a4",
-        description: "Desc A4"
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "enum_tables",
-          tableName: "lots_of_enums",
-          constraintType: "u",
-          constraintName: "enum_1"
-        },
-        tags: {
-          name: "EnumTheFirst"
-        }
-      }
-    }),
-    EnumTheSecondEnum: enumCodec({
-      name: "EnumTheSecondEnum",
-      identifier: TYPES.varchar.sqlType,
-      values: [{
-        value: "b1",
-        description: "Desc B1"
-      }, {
-        value: "b2",
-        description: "Desc B2"
-      }, {
-        value: "b3",
-        description: "Desc B3"
-      }, {
-        value: "b4",
-        description: "Desc B4"
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "enum_tables",
-          tableName: "lots_of_enums",
-          constraintType: "u",
-          constraintName: "enum_2"
-        },
-        tags: {
-          name: "EnumTheSecond"
-        }
-      }
-    }),
-    LotsOfEnumsEnum3Enum: enumCodec({
-      name: "LotsOfEnumsEnum3Enum",
-      identifier: TYPES.bpchar.sqlType,
-      values: [{
-        value: "c1",
-        description: "Desc C1"
-      }, {
-        value: "c2",
-        description: "Desc C2"
-      }, {
-        value: "c3",
-        description: "Desc C3"
-      }, {
-        value: "c4",
-        description: "Desc C4"
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "enum_tables",
-          tableName: "lots_of_enums",
-          constraintType: "u",
-          constraintName: "enum_3"
-        },
-        tags: {
-          name: "LotsOfEnumsEnum3"
-        }
-      }
-    }),
-    LotsOfEnumsEnum4Enum: enumCodec({
-      name: "LotsOfEnumsEnum4Enum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "d1",
-        description: "Desc D1"
-      }, {
-        value: "d2",
-        description: "Desc D2"
-      }, {
-        value: "d3",
-        description: "Desc D3"
-      }, {
-        value: "d4",
-        description: "Desc D4"
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "enum_tables",
-          tableName: "lots_of_enums",
-          constraintType: "u",
-          constraintName: "enum_4"
-        },
-        tags: {
-          name: "LotsOfEnumsEnum4"
-        }
-      }
-    }),
-    SimpleEnumEnum: enumCodec({
-      name: "SimpleEnumEnum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "Foo",
-        description: "The first metasyntactic variable"
-      }, {
-        value: "Bar",
-        description: null
-      }, {
-        value: "Baz",
-        description: "The third metasyntactic variable, very similar to its predecessor"
-      }, {
-        value: "Qux",
-        description: null
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "enum_tables",
-          tableName: "simple_enum",
-          constraintType: "p",
-          constraintName: "simple_enum_pkey"
-        },
-        tags: {
-          name: "SimpleEnum"
-        }
-      }
-    }),
-    EntityKindsEnum: enumCodec({
-      name: "EntityKindsEnum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "photos",
-        description: undefined
-      }, {
-        value: "locations",
-        description: undefined
-      }, {
-        value: "profiles",
-        description: undefined
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "partitions",
-          tableName: "entity_kinds",
-          constraintType: "p",
-          constraintName: "entity_kinds_pkey"
-        },
-        tags: {
-          name: "EntityKinds"
-        }
-      }
-    }),
-    EnumTableTransportationEnum: enumCodec({
-      name: "EnumTableTransportationEnum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "CAR",
-        description: undefined
-      }, {
-        value: "BIKE",
-        description: undefined
-      }, {
-        value: "SUBWAY",
-        description: undefined
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "function_returning_enum",
-          tableName: "enum_table",
-          constraintType: "u",
-          constraintName: "transportation_enum"
-        },
-        tags: {
-          name: "EnumTableTransportation"
-        }
-      }
-    }),
-    LengthStatusEnum: enumCodec({
-      name: "LengthStatusEnum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "ok",
-        description: undefined
-      }, {
-        value: "too_short",
-        description: undefined
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "function_returning_enum",
-          tableName: "length_status",
-          constraintType: "p",
-          constraintName: "length_status_pkey"
-        },
-        tags: {
-          name: "LengthStatus"
-        }
-      }
-    }),
-    StageOptionsEnum: enumCodec({
-      name: "StageOptionsEnum",
-      identifier: TYPES.text.sqlType,
-      values: [{
-        value: "pending",
-        description: undefined
-      }, {
-        value: "round 1",
-        description: undefined
-      }, {
-        value: "round 2",
-        description: undefined
-      }, {
-        value: "rejected",
-        description: undefined
-      }, {
-        value: "hired",
-        description: undefined
-      }],
-      extensions: {
-        isEnumTableEnum: true,
-        enumTableEnumDetails: {
-          serviceName: "main",
-          schemaName: "function_returning_enum",
-          tableName: "stage_options",
-          constraintType: "p",
-          constraintName: "stage_options_pkey"
-        },
-        tags: {
-          name: "StageOptions"
-        }
-      }
-    })
+    posts: postsCodec
   },
   pgResources: {
     __proto__: null,
     book_authors: book_authors_resourceOptionsConfig,
     book_editors: book_editors_resourceOptionsConfig,
-    people: people_resourceOptionsConfig,
-    posts: posts_resourceOptionsConfig,
     books: books_resourceOptionsConfig,
-    pen_names: pen_names_resourceOptionsConfig
+    pen_names: pen_names_resourceOptionsConfig,
+    people: people_resourceOptionsConfig,
+    posts: posts_resourceOptionsConfig
   },
   pgRelations: {
     __proto__: null,
@@ -888,10 +547,10 @@ const registry = makeRegistry({
 });
 const resource_book_authorsPgResource = registry.pgResources["book_authors"];
 const resource_book_editorsPgResource = registry.pgResources["book_editors"];
-const resource_peoplePgResource = registry.pgResources["people"];
-const resource_postsPgResource = registry.pgResources["posts"];
 const resource_booksPgResource = registry.pgResources["books"];
 const resource_pen_namesPgResource = registry.pgResources["pen_names"];
+const resource_peoplePgResource = registry.pgResources["people"];
+const resource_postsPgResource = registry.pgResources["posts"];
 const makeTableNodeIdHandler = ({
   typeName,
   nodeIdCodec,
@@ -966,28 +625,6 @@ const nodeFetcher_BookEditor = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_BookEditor));
   return nodeIdHandler_BookEditor.get(nodeIdHandler_BookEditor.getSpec($decoded));
 };
-const nodeIdHandler_Person = makeTableNodeIdHandler({
-  typeName: "Person",
-  identifier: "people",
-  nodeIdCodec: base64JSONNodeIdCodec,
-  resource: resource_peoplePgResource,
-  pk: peopleUniques[0].attributes
-});
-const nodeFetcher_Person = $nodeId => {
-  const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_Person));
-  return nodeIdHandler_Person.get(nodeIdHandler_Person.getSpec($decoded));
-};
-const nodeIdHandler_Post = makeTableNodeIdHandler({
-  typeName: "Post",
-  identifier: "posts",
-  nodeIdCodec: base64JSONNodeIdCodec,
-  resource: resource_postsPgResource,
-  pk: postsUniques[0].attributes
-});
-const nodeFetcher_Post = $nodeId => {
-  const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_Post));
-  return nodeIdHandler_Post.get(nodeIdHandler_Post.getSpec($decoded));
-};
 const nodeIdHandler_Book = makeTableNodeIdHandler({
   typeName: "Book",
   identifier: "books",
@@ -1009,6 +646,28 @@ const nodeIdHandler_PenName = makeTableNodeIdHandler({
 const nodeFetcher_PenName = $nodeId => {
   const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_PenName));
   return nodeIdHandler_PenName.get(nodeIdHandler_PenName.getSpec($decoded));
+};
+const nodeIdHandler_Person = makeTableNodeIdHandler({
+  typeName: "Person",
+  identifier: "people",
+  nodeIdCodec: base64JSONNodeIdCodec,
+  resource: resource_peoplePgResource,
+  pk: peopleUniques[0].attributes
+});
+const nodeFetcher_Person = $nodeId => {
+  const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_Person));
+  return nodeIdHandler_Person.get(nodeIdHandler_Person.getSpec($decoded));
+};
+const nodeIdHandler_Post = makeTableNodeIdHandler({
+  typeName: "Post",
+  identifier: "posts",
+  nodeIdCodec: base64JSONNodeIdCodec,
+  resource: resource_postsPgResource,
+  pk: postsUniques[0].attributes
+});
+const nodeFetcher_Post = $nodeId => {
+  const $decoded = lambda($nodeId, specForHandler(nodeIdHandler_Post));
+  return nodeIdHandler_Post.get(nodeIdHandler_Post.getSpec($decoded));
 };
 function applyFirstArg(_, $connection, arg) {
   $connection.setFirst(arg.getRaw());
@@ -1041,10 +700,10 @@ const nodeIdHandlerByTypeName = {
   Query: nodeIdHandler_Query,
   BookAuthor: nodeIdHandler_BookAuthor,
   BookEditor: nodeIdHandler_BookEditor,
-  Person: nodeIdHandler_Person,
-  Post: nodeIdHandler_Post,
   Book: nodeIdHandler_Book,
-  PenName: nodeIdHandler_PenName
+  PenName: nodeIdHandler_PenName,
+  Person: nodeIdHandler_Person,
+  Post: nodeIdHandler_Post
 };
 const decodeNodeId = makeDecodeNodeId(Object.values(nodeIdHandlerByTypeName));
 function findTypeNameMatch(specifier) {
@@ -1082,14 +741,12 @@ const BookAuthorsOrderBy_BOOK_ID_ASCApply = queryBuilder => {
     attribute: "book_id",
     direction: "ASC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const BookAuthorsOrderBy_BOOK_ID_DESCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "book_id",
     direction: "DESC"
   });
-  queryBuilder.setOrderIsUnique();
 };
 const BookEditor_personIdPlan = $record => {
   return $record.get("person_id");
@@ -1150,12 +807,6 @@ type Query implements Node {
   """Get a single \`BookEditor\`."""
   bookEditorByBookIdAndPersonId(bookId: Int!, personId: Int!): BookEditor
 
-  """Get a single \`Person\`."""
-  personById(id: Int!): Person
-
-  """Get a single \`Post\`."""
-  postById(id: Int!): Post
-
   """Get a single \`Book\`."""
   bookById(id: Int!): Book
 
@@ -1164,6 +815,12 @@ type Query implements Node {
 
   """Get a single \`PenName\`."""
   penNameById(id: Int!): PenName
+
+  """Get a single \`Person\`."""
+  personById(id: Int!): Person
+
+  """Get a single \`Post\`."""
+  postById(id: Int!): Post
 
   """Reads a single \`BookAuthor\` using its globally unique \`ID\`."""
   bookAuthor(
@@ -1181,18 +838,6 @@ type Query implements Node {
     nodeId: ID!
   ): BookEditor
 
-  """Reads a single \`Person\` using its globally unique \`ID\`."""
-  person(
-    """The globally unique \`ID\` to be used in selecting a single \`Person\`."""
-    nodeId: ID!
-  ): Person
-
-  """Reads a single \`Post\` using its globally unique \`ID\`."""
-  post(
-    """The globally unique \`ID\` to be used in selecting a single \`Post\`."""
-    nodeId: ID!
-  ): Post
-
   """Reads a single \`Book\` using its globally unique \`ID\`."""
   book(
     """The globally unique \`ID\` to be used in selecting a single \`Book\`."""
@@ -1204,6 +849,18 @@ type Query implements Node {
     """The globally unique \`ID\` to be used in selecting a single \`PenName\`."""
     nodeId: ID!
   ): PenName
+
+  """Reads a single \`Person\` using its globally unique \`ID\`."""
+  person(
+    """The globally unique \`ID\` to be used in selecting a single \`Person\`."""
+    nodeId: ID!
+  ): Person
+
+  """Reads a single \`Post\` using its globally unique \`ID\`."""
+  post(
+    """The globally unique \`ID\` to be used in selecting a single \`Post\`."""
+    nodeId: ID!
+  ): Post
 
   """Reads and enables pagination through a set of \`BookAuthor\`."""
   allBookAuthors(
@@ -1263,64 +920,6 @@ type Query implements Node {
     orderBy: [BookEditorsOrderBy!] = [PRIMARY_KEY_ASC]
   ): BookEditorsConnection
 
-  """Reads and enables pagination through a set of \`Person\`."""
-  allPeople(
-    """Only read the first \`n\` values of the set."""
-    first: Int
-
-    """Only read the last \`n\` values of the set."""
-    last: Int
-
-    """
-    Skip the first \`n\` values from our \`after\` cursor, an alternative to cursor
-    based pagination. May not be used with \`last\`.
-    """
-    offset: Int
-
-    """Read all values in the set before (above) this cursor."""
-    before: Cursor
-
-    """Read all values in the set after (below) this cursor."""
-    after: Cursor
-
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: PersonCondition
-
-    """The method to use when ordering \`Person\`."""
-    orderBy: [PeopleOrderBy!] = [PRIMARY_KEY_ASC]
-  ): PeopleConnection
-
-  """Reads and enables pagination through a set of \`Post\`."""
-  allPosts(
-    """Only read the first \`n\` values of the set."""
-    first: Int
-
-    """Only read the last \`n\` values of the set."""
-    last: Int
-
-    """
-    Skip the first \`n\` values from our \`after\` cursor, an alternative to cursor
-    based pagination. May not be used with \`last\`.
-    """
-    offset: Int
-
-    """Read all values in the set before (above) this cursor."""
-    before: Cursor
-
-    """Read all values in the set after (below) this cursor."""
-    after: Cursor
-
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: PostCondition
-
-    """The method to use when ordering \`Post\`."""
-    orderBy: [PostsOrderBy!] = [PRIMARY_KEY_ASC]
-  ): PostsConnection
-
   """Reads and enables pagination through a set of \`Book\`."""
   allBooks(
     """Only read the first \`n\` values of the set."""
@@ -1378,6 +977,64 @@ type Query implements Node {
     """The method to use when ordering \`PenName\`."""
     orderBy: [PenNamesOrderBy!] = [PRIMARY_KEY_ASC]
   ): PenNamesConnection
+
+  """Reads and enables pagination through a set of \`Person\`."""
+  allPeople(
+    """Only read the first \`n\` values of the set."""
+    first: Int
+
+    """Only read the last \`n\` values of the set."""
+    last: Int
+
+    """
+    Skip the first \`n\` values from our \`after\` cursor, an alternative to cursor
+    based pagination. May not be used with \`last\`.
+    """
+    offset: Int
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: PersonCondition
+
+    """The method to use when ordering \`Person\`."""
+    orderBy: [PeopleOrderBy!] = [PRIMARY_KEY_ASC]
+  ): PeopleConnection
+
+  """Reads and enables pagination through a set of \`Post\`."""
+  allPosts(
+    """Only read the first \`n\` values of the set."""
+    first: Int
+
+    """Only read the last \`n\` values of the set."""
+    last: Int
+
+    """
+    Skip the first \`n\` values from our \`after\` cursor, an alternative to cursor
+    based pagination. May not be used with \`last\`.
+    """
+    offset: Int
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: PostCondition
+
+    """The method to use when ordering \`Post\`."""
+    orderBy: [PostsOrderBy!] = [PRIMARY_KEY_ASC]
+  ): PostsConnection
 }
 
 """An object with a globally unique \`ID\`."""
@@ -1881,49 +1538,6 @@ type Post implements Node {
   author: Person!
 }
 
-"""A connection to a list of \`Post\` values."""
-type PostsConnection {
-  """A list of \`Post\` objects."""
-  nodes: [Post]!
-
-  """
-  A list of edges which contains the \`Post\` and cursor to aid in pagination.
-  """
-  edges: [PostsEdge]!
-
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-
-  """The count of *all* \`Post\` you could get from the connection."""
-  totalCount: Int!
-}
-
-"""A \`Post\` edge in the connection."""
-type PostsEdge {
-  """A cursor for use in pagination."""
-  cursor: Cursor
-
-  """The \`Post\` at the end of the edge."""
-  node: Post
-}
-
-"""
-A condition to be used against \`Post\` object types. All fields are tested for equality and combined with a logical ‘and.’
-"""
-input PostCondition {
-  """Checks for equality with the object’s \`id\` field."""
-  id: Int
-}
-
-"""Methods to use when ordering \`Post\`."""
-enum PostsOrderBy {
-  NATURAL
-  PRIMARY_KEY_ASC
-  PRIMARY_KEY_DESC
-  ID_ASC
-  ID_DESC
-}
-
 """A connection to a list of \`Book\` values."""
 type BooksConnection {
   """A list of \`Book\` objects."""
@@ -1975,6 +1589,49 @@ enum BooksOrderBy {
   TITLE_DESC
   ISBN_ASC
   ISBN_DESC
+}
+
+"""A connection to a list of \`Post\` values."""
+type PostsConnection {
+  """A list of \`Post\` objects."""
+  nodes: [Post]!
+
+  """
+  A list of edges which contains the \`Post\` and cursor to aid in pagination.
+  """
+  edges: [PostsEdge]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* \`Post\` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A \`Post\` edge in the connection."""
+type PostsEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The \`Post\` at the end of the edge."""
+  node: Post
+}
+
+"""
+A condition to be used against \`Post\` object types. All fields are tested for equality and combined with a logical ‘and.’
+"""
+input PostCondition {
+  """Checks for equality with the object’s \`id\` field."""
+  id: Int
+}
+
+"""Methods to use when ordering \`Post\`."""
+enum PostsOrderBy {
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  ID_ASC
+  ID_DESC
 }`;
 export const objects = {
   Query: {
@@ -2196,14 +1853,14 @@ export const objects = {
         plan($record) {
           const $people = resource_peoplePgResource.find();
           let previousAlias = $people.alias;
-          const book_editorsAlias = sql.identifier(Symbol("book_editors"));
+          const i_book_editorsAlias = sql.identifier(Symbol("book_editors"));
           $people.join({
             type: "inner",
             from: resource_book_editorsPgResource.from,
-            alias: book_editorsAlias,
-            conditions: [sql`${previousAlias}.${sql.identifier("id")} = ${book_editorsAlias}.${sql.identifier("person_id")}`]
+            alias: i_book_editorsAlias,
+            conditions: [sql`${previousAlias}.${sql.identifier("id")} = ${i_book_editorsAlias}.${sql.identifier("person_id")}`]
           });
-          previousAlias = book_editorsAlias;
+          previousAlias = i_book_editorsAlias;
           $people.where(sql`${previousAlias}.${sql.identifier("book_id")} = ${$people.placeholder($record.get("id"))}`);
           return connection($people);
         },

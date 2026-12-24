@@ -1,24 +1,20 @@
-import { noop } from "../dev.ts";
 import type {
+  BatchExecutor,
   ExecutionDetails,
-  Maybe,
+  ExecutionResultValue,
   PromiseOrDirect,
 } from "../interfaces.ts";
 import type { Multistep, UnwrapMultistep } from "../multistep.ts";
-import type { Step } from "../step.ts";
-import { isListLikeStep, isObjectLikeStep } from "../step.ts";
+import { isListLikeStep, isObjectLikeStep, Step } from "../step.ts";
 import {
+  arrayOfLength,
   arraysMatch,
   isTuple,
   recordsMatch,
   stableStringSortFirstTupleEntry,
 } from "../utils.ts";
 import { access } from "./access.ts";
-
-export const nextTick: (cb: () => void) => void =
-  typeof process !== "undefined" && typeof process.nextTick === "function"
-    ? (cb) => process.nextTick(cb)
-    : (cb) => setTimeout(cb, 0);
+import type { LoadOneInfo } from "./loadOne.ts";
 
 export type IOEquivalence<TSpec> =
   | null
@@ -91,164 +87,148 @@ export function paramSig(
   );
 }
 
-interface LoadBatch {
-  deferred: PromiseWithResolvers<any>;
-  batchSpecs: readonly any[];
-}
-
-export async function executeBatches<
-  TLoadInfo extends {
-    shared: any;
-    attributes: readonly any[];
-    params: any;
-    /** @deprecated use `shared` instead (it's identical) */
-    unary: any;
-  },
-  TCallback extends (
-    specs: ReadonlyArray<any>,
-    info: TLoadInfo,
-  ) => PromiseOrDirect<ReadonlyArray<any>>,
->(loadBatches: readonly LoadBatch[], loadInfo: TLoadInfo, load: TCallback) {
-  try {
-    const numberOfBatches = loadBatches.length;
-    if (numberOfBatches === 1) {
-      const [loadBatch] = loadBatches;
-      loadBatch.deferred.resolve(load(loadBatch.batchSpecs, loadInfo));
-      return;
-    } else {
-      // Do some tick-batching!
-      const indexStarts: number[] = [];
-      const allBatchSpecs: any[] = [];
-      for (let i = 0; i < numberOfBatches; i++) {
-        const loadBatch = loadBatches[i];
-        indexStarts[i] = allBatchSpecs.length;
-        for (const batchSpec of loadBatch.batchSpecs) {
-          allBatchSpecs.push(batchSpec);
-        }
-      }
-      const results = await load(allBatchSpecs, loadInfo);
-      for (let i = 0; i < numberOfBatches; i++) {
-        const loadBatch = loadBatches[i];
-        const start = indexStarts[i];
-        const stop = indexStarts[i + 1] ?? allBatchSpecs.length;
-        const entries = results.slice(start, stop);
-        loadBatch.deferred.resolve(entries);
-      }
-    }
-  } catch (e) {
-    for (const loadBatch of loadBatches) {
-      loadBatch.deferred.reject(e);
-    }
-  }
-}
-
-type LoadCallback = (...args: any[]) => any;
-
-interface LoadMeta {
-  cache?: Map<any, any>;
-  loadBatchesByLoad?: Map<LoadCallback, LoadBatch[]> | undefined;
-}
-
-export function executeLoad<
-  const TLookup extends Multistep,
+export type LoadBatchOptions<
+  TSpec,
   TItem,
-  TData extends Maybe<TItem> | Maybe<ReadonlyArray<Maybe<TItem>>>,
+  TData,
   TParams extends Record<string, any>,
-  const TLoadContext extends Multistep = never,
+  TShared,
+> = {
+  readonly load: LoadCallback<TSpec, TItem, TData, TParams, TShared>;
+  readonly attributes: readonly (keyof TItem)[];
+  readonly shared: TShared | undefined;
+  readonly params: Readonly<Partial<TParams>>;
+};
+
+export const EMPTY_OBJECT = Object.freeze({});
+
+function executeLoadBatch<
+  TSpec,
+  TItem,
+  TData,
+  TParams extends Record<string, any>,
+  TShared,
 >(
-  details: ExecutionDetails,
+  {
+    load,
+    attributes,
+    shared: sharedValue,
+    params,
+  }: LoadBatchOptions<TSpec, TItem, TData, TParams, TShared>,
+  specs: readonly TSpec[],
+): PromiseOrDirect<ReadonlyArray<PromiseOrDirect<TData>>> {
+  const shared = sharedValue as TShared;
+  return load(specs, {
+    shared,
+    attributes,
+    params,
+    unary: shared,
+  });
+}
+
+// Preserve the generic callbacks: each use specializes this same executor
+// object, without erasing the relationship between its options, keys and data.
+const loadBatchExecutor = {
+  name: "grafast/load",
+  keysetEquality: "strict",
+  callback: executeLoadBatch,
+  optionsMatch: {
+    load: "strict",
+    params: "record",
+    shared: "strict",
+    attributes: "tuple",
+  },
+} satisfies BatchExecutor<
+  LoadBatchOptions<unknown, unknown, unknown, Record<string, unknown>, unknown>,
+  unknown,
+  unknown
+>;
+
+const loadBatchExecutors = {
+  strict: loadBatchExecutor,
+  tuple: {
+    ...loadBatchExecutor,
+    name: "grafast/load/tuple",
+    keysetEquality: "tuple" as const,
+  },
+  object: {
+    ...loadBatchExecutor,
+    name: "grafast/load/object",
+    keysetEquality: "object" as const,
+  },
+};
+
+export function getLoadBatchExecutor(lookup: Multistep) {
+  return lookup == null || lookup instanceof Step
+    ? loadBatchExecutors.strict
+    : isTuple(lookup)
+      ? loadBatchExecutors.tuple
+      : loadBatchExecutors.object;
+}
+
+type LoadBatchExecutor = ReturnType<typeof getLoadBatchExecutor>;
+
+export function getLoadParamEntries(
   sharedDepId: number | null,
   paramDepIdByKey: Record<string, number>,
-  baseLoadInfo: {
-    attributes: readonly any[];
-  },
-  load: LoadCallback,
-) {
-  const { count, extra, values } = details;
-  const values0 = values[0] as UnwrapMultistep<TLookup>;
-  const shared =
-    sharedDepId != null
-      ? (values[sharedDepId].unaryValue() as UnwrapMultistep<TLoadContext>)
-      : (undefined as never);
-  const meta = extra.meta as LoadMeta;
-  let cache = meta.cache;
-  if (!cache) {
-    cache = new Map();
-    meta.cache = cache;
-  }
-  const batch = new Map<UnwrapMultistep<TLookup>, number[]>();
-  const params = Object.fromEntries(
-    Object.entries(paramDepIdByKey).map(([key, depId]) => [
-      key,
-      values[depId].unaryValue(),
-    ]),
-  ) as Partial<TParams>;
-  const loadInfo: {
-    attributes: ReadonlyArray<any>;
-    params: Partial<TParams>;
-    shared: TLoadContext;
-    /** @deprecated use `shared` instead (it's identical) */
-    unary: TLoadContext;
-  } = {
-    ...baseLoadInfo,
-    params,
-    shared,
-    unary: shared,
-  };
+): readonly (readonly [string, number])[] | null {
+  const entries = Object.entries(paramDepIdByKey);
+  // Null means the entire options object can be used as planned.
+  return sharedDepId === null && entries.length === 0 ? null : entries;
+}
 
-  const results: Array<PromiseOrDirect<TData>> = [];
-  for (let i = 0; i < count; i++) {
-    const spec = values0.at(i);
-    if (cache.has(spec)) {
-      results.push(cache.get(spec)!);
-    } else {
-      // We'll fill this in in a minute
-      const index = results.push(null as any) - 1;
-      const existingIdx = batch.get(spec);
-      if (existingIdx !== undefined) {
-        existingIdx.push(index);
-      } else {
-        batch.set(spec, [index]);
-      }
-    }
+type LoadCallback<
+  TSpec,
+  TItem,
+  TData,
+  TParams extends Record<string, any>,
+  TShared,
+> = (
+  specs: readonly TSpec[],
+  info: LoadOneInfo<TItem, TParams, TShared>,
+) => PromiseOrDirect<ReadonlyArray<PromiseOrDirect<TData>>>;
+
+export function executeLoad<
+  TSpec,
+  TItem,
+  TData,
+  TParams extends Record<string, any>,
+  TShared,
+>(
+  details: ExecutionDetails<readonly [TSpec, ...any[]]>,
+  sharedDepId: number | null,
+  paramEntries: readonly (readonly [string, number])[] | null,
+  plannedOptions: LoadBatchOptions<TSpec, TItem, TData, TParams, TShared>,
+  executor: LoadBatchExecutor,
+): PromiseOrDirect<
+  ReadonlyArray<PromiseOrDirect<ExecutionResultValue<TData>>>
+> {
+  const { count, values } = details;
+  const values0 = values[0];
+  let options = plannedOptions;
+  if (paramEntries !== null) {
+    const { load, attributes } = plannedOptions;
+    const shared =
+      sharedDepId !== null ? values[sharedDepId].unaryValue() : undefined;
+    const params =
+      paramEntries.length > 0
+        ? (Object.fromEntries(
+            paramEntries.map(([key, depId]) => [
+              key,
+              values[depId].unaryValue(),
+            ]),
+          ) as Partial<TParams>)
+        : EMPTY_OBJECT;
+    options = { load, attributes, shared, params };
   }
-  const pendingCount = batch.size;
-  if (pendingCount > 0) {
-    const deferred = Promise.withResolvers<ReadonlyArray<TData>>();
-    deferred.promise.catch(noop); // Guard against unhandledPromiseRejection
-    const batchSpecs = [...batch.keys()];
-    const loadBatch: LoadBatch = { deferred, batchSpecs };
-    if (!meta.loadBatchesByLoad) {
-      meta.loadBatchesByLoad = new Map();
-    }
-    let loadBatches = meta.loadBatchesByLoad.get(load);
-    if (loadBatches) {
-      // Add to existing batch load
-      loadBatches.push(loadBatch);
-    } else {
-      // Create new batch load
-      loadBatches = [loadBatch];
-      meta.loadBatchesByLoad.set(load, loadBatches);
-      // Guaranteed by the metaKey to be equivalent for all entries sharing the same `meta`. Note equivalent is not identical; key order may change.
-      nextTick(() => {
-        // Don't allow adding anything else to the batch
-        meta.loadBatchesByLoad!.delete(load);
-        void executeBatches(loadBatches!, loadInfo, load);
-      });
-    }
-    return (async () => {
-      const loadResults = await deferred.promise;
-      for (let pendingIndex = 0; pendingIndex < pendingCount; pendingIndex++) {
-        const spec = batchSpecs[pendingIndex];
-        const targetIndexes = batch.get(spec)!;
-        const loadResult = loadResults[pendingIndex];
-        cache.set(spec, loadResult);
-        for (const targetIndex of targetIndexes) {
-          results[targetIndex] = loadResult;
-        }
-      }
-      return results;
-    })();
-  }
-  return results;
+
+  return details.batch<
+    LoadBatchOptions<TSpec, TItem, TData, TParams, TShared>,
+    TSpec,
+    PromiseOrDirect<TData>
+  >(
+    executor,
+    values0.isBatch ? values0.entries : arrayOfLength(count, values0.value),
+    options,
+  );
 }

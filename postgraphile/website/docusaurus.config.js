@@ -146,6 +146,12 @@ const config = {
   themeConfig:
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
+      announcementBar: {
+        id: "memory-performance-crowdfund",
+        content:
+          '<span class="crowdfund-announcement">Help fund PostGraphile’s next performance improvements. <a href="/crowdfund/memory">Find out about our crowdfund.</a></span>',
+        isCloseable: true,
+      },
       navbar: {
         title: "PostGraphile",
         logo: {
@@ -184,6 +190,11 @@ const config = {
           {
             to: "support",
             label: "Support",
+            position: "right",
+          },
+          {
+            to: "/contact",
+            label: "Contact",
             position: "right",
           },
           {

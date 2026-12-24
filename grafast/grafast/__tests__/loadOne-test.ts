@@ -3,10 +3,19 @@ import { resolvePreset } from "graphile-config";
 import type { ExecutionResult } from "graphql";
 import { it } from "mocha";
 
-import type { LoadedRecordStep, ObjectPlan, Step } from "../dist/index.js";
+import type {
+  LoadedRecordStep,
+  Maybe,
+  ObjectPlan,
+  Step,
+} from "../dist/index.js";
 import {
+  constant,
   context,
+  each,
   grafast,
+  lambda,
+  loadMany,
   loadOne,
   loadOneCallback,
   loadOneLoader,
@@ -88,8 +97,10 @@ let CALLS: {
     | number
     | { identifier: number }
     | readonly [identifier: number]
-    | { orgId: number; regNo: number }
-    | readonly [orgId: number, regNo: number]
+    | { orgId: number | null | undefined; regNo: number }
+    | readonly [orgId: number | undefined, regNo: number]
+    | null
+    | undefined
   >;
   result: object;
   attributes: readonly (keyof Thing)[] | null;
@@ -133,12 +144,18 @@ const loadThingByIdentifierLists = loadOneLoader({
 
 const loadThingByOrgIdRegNoObjs = loadOneCallback(
   (
-    specs: ReadonlyArray<{ orgId: number; regNo: number }>,
+    specs: ReadonlyArray<
+      Maybe<{ orgId: number | null | undefined; regNo: number }>
+    >,
     { attributes, params },
   ) => {
     const result = specs
       .map((spec) =>
-        THINGS.find((t) => t.orgId === spec.orgId && t.orgRegNo === spec.regNo),
+        spec == null || spec.orgId == null
+          ? undefined
+          : THINGS.find(
+              (t) => t.orgId === spec.orgId && t.orgRegNo === spec.regNo,
+            ),
       )
       .map((t) => (t && attributes ? pick(t, attributes) : t));
     CALLS.push({ specs, result, attributes, params });
@@ -148,12 +165,16 @@ const loadThingByOrgIdRegNoObjs = loadOneCallback(
 
 const loadThingByOrgIdRegNoTuples = loadOneCallback(
   (
-    specs: ReadonlyArray<readonly [orgId: number, regNo: number]>,
+    specs: ReadonlyArray<
+      Maybe<readonly [orgId: number | undefined, regNo: number]>
+    >,
     { attributes, params },
   ) => {
     const result = specs
       .map((spec) =>
-        THINGS.find((t) => t.orgId === spec[0] && t.orgRegNo === spec[1]),
+        spec == null || spec[0] == null
+          ? undefined
+          : THINGS.find((t) => t.orgId === spec[0] && t.orgRegNo === spec[1]),
       )
       .map((t) => (t && attributes ? pick(t, attributes) : t));
     CALLS.push({ specs, result, attributes, params });
@@ -162,9 +183,9 @@ const loadThingByOrgIdRegNoTuples = loadOneCallback(
 );
 
 const loadOrgByIds = loadOneCallback(
-  (specs: readonly number[], { attributes, params }) => {
+  (specs: ReadonlyArray<Maybe<number>>, { attributes, params }) => {
     const result = specs
-      .map((id) => ORGS.find((t) => t.id === id))
+      .map((id) => (id == null ? undefined : ORGS.find((t) => t.id === id)))
       .map((t) => (t && attributes ? pick(t, attributes) : t));
     // CALLS.push({ specs, result, attributes, params });
     return result;
@@ -595,4 +616,120 @@ it("uses stable identifiers to avoid the need for double-fetches (obj)", async (
   });
   expect(CALLS).to.have.length(1);
   expect(CALLS[0].attributes).to.deep.equal(["id", "name", "orgId"]);
+});
+
+for (const many of [false, true]) {
+  it(`${many ? "loadMany" : "loadOne"} shares cached keys across successive steps within each execution`, async () => {
+    const calls: number[][] = [];
+    const callback = (keys: readonly number[]) => {
+      calls.push([...keys]);
+      return keys.map((id) => ({ id }));
+    };
+    const manyCallback = (keys: readonly number[]) =>
+      callback(keys).map((item) => [item, item]);
+    const load = ($key: Step<number>) =>
+      many ? loadMany($key, manyCallback) : loadOne($key, callback);
+    const type = many ? "[Item]" : "Item";
+    const schema = makeGrafastSchema({
+      typeDefs: `type Query { item: ${type} } type Item { id: Int, next: ${type} }`,
+      objects: {
+        Query: {
+          plans: { item: () => load(constant(1)) },
+        },
+        Item: {
+          plans: {
+            next: ($item) => load($item.get("id")),
+          },
+        },
+      },
+    });
+    const item = { id: 1, next: many ? [{ id: 1 }, { id: 1 }] : { id: 1 } };
+    const expected = { data: { item: many ? [item, item] : item } };
+    const contextValue = {};
+    for (let i = 0; i < 2; i++) {
+      expect(
+        await grafast({
+          schema,
+          source: "{ item { id next { id } } }",
+          contextValue,
+        }),
+      ).to.deep.equal(expected);
+    }
+    expect(calls).to.deep.equal([[1], [1]]);
+  });
+}
+
+for (const many of [false, true]) {
+  for (const objectLookup of [false, true]) {
+    it(`${many ? "loadMany connection clone" : "loadOne"} caches ${objectLookup ? "object" : "tuple"} lookups beyond the interning cache size`, async () => {
+      type Spec = { id: number } | readonly [number];
+      const calls: number[][] = [];
+      const callback = (keys: readonly Spec[]) => {
+        const ids = keys.map((key) => ("id" in key ? key.id : key[0]));
+        calls.push(ids);
+        return ids.map((id) => ({ id }));
+      };
+      const manyCallback = (keys: readonly Spec[]) =>
+        callback(keys).map((item) => [item]);
+      const load = ($id: Step<number>) => {
+        const lookup = objectLookup ? { id: $id } : ([$id] as const);
+        if (many) {
+          const $loaded = loadMany(lookup, manyCallback);
+          return $loaded.connectionClone();
+        } else {
+          return loadOne(lookup, callback);
+        }
+      };
+      const ids = Array.from({ length: 150 }, (_, i) => i);
+      const inputs = [...ids, ...ids];
+      const itemType = many ? "[Item]" : "Item";
+      const schema = makeGrafastSchema({
+        typeDefs: `type Query { items: [${itemType}] } type Item { id: Int, next: ${itemType} }`,
+        objects: {
+          Query: { plans: { items: () => each(constant(inputs), load) } },
+          Item: { plans: { next: ($item) => load($item.get("id")) } },
+        },
+      });
+      const result = await grafast({
+        schema,
+        source: "{ items { id next { id } } }",
+      });
+      expect(result).to.deep.equal({
+        data: {
+          items: inputs.map((id) => {
+            const item = { id, next: many ? [{ id }] : { id } };
+            return many ? [item] : item;
+          }),
+        },
+      });
+      // Deduplicate uncached keys, then reuse all 150 across later steps.
+      expect(calls).to.deep.equal([ids]);
+    });
+  }
+}
+
+it("preserves identity equality for an existing step yielding objects", async () => {
+  const calls: number[][] = [];
+  const callback = (keys: readonly { id: number }[]) => {
+    calls.push(keys.map(({ id }) => id));
+    return keys;
+  };
+  const schema = makeGrafastSchema({
+    typeDefs: "type Query { items: [Item] } type Item { id: Int }",
+    objects: {
+      Query: {
+        plans: {
+          items: () =>
+            each(constant([1, 1]), ($id) => {
+              const $lookup = lambda($id, (id) => ({ id }));
+              return loadOne($lookup, callback);
+            }),
+        },
+      },
+    },
+  });
+  expect(await grafast({ schema, source: "{ items { id } }" })).to.deep.equal({
+    data: { items: [{ id: 1 }, { id: 1 }] },
+  });
+  expect(calls).to.deep.equal([[1, 1]]);
 });

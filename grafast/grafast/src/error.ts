@@ -31,20 +31,16 @@ function flaggedValueToString(this: FlaggedValue) {
   }
 }
 
-function flaggedValue<T>(
+/** @internal */
+export function flaggedValue<T>(
   flags: ExecutionEntryFlags,
   value: any,
   planId: null | number,
 ): FlaggedValue<T> {
   if (isDev) {
-    if (value === null && !(flags & FLAG_NULL)) {
+    if (value == null && !(flags & FLAG_NULL)) {
       throw new Error(
         `flaggedValue called with null, but not flagged as null.`,
-      );
-    }
-    if (value === null && !(flags & FLAG_INHIBITED)) {
-      throw new Error(
-        `flaggedValue called with null, but not flagged as inhibited.`,
       );
     }
   }
@@ -71,7 +67,11 @@ export function flagError<TError extends Error = Error>(
   value: TError,
   planId: number | null = null,
 ): FlaggedValue<TError> {
-  return flaggedValue(FLAG_ERROR, value, planId);
+  return flaggedValue(
+    FLAG_ERROR | (value == null ? FLAG_NULL : 0),
+    value,
+    planId,
+  );
 }
 
 /**
@@ -79,8 +79,10 @@ export function flagError<TError extends Error = Error>(
  *
  * @internal
  */
-export function isFlaggedValue(value: object): value is FlaggedValue {
-  return Object.hasOwn(value, $$flagged);
+export function isFlaggedValue(value: {
+  [$$flagged]?: true;
+}): value is FlaggedValue {
+  return value[$$flagged] === true;
 }
 
 export class SafeError<
@@ -107,4 +109,12 @@ export class SafeError<
 
 export function isSafeError(error: Error): error is SafeError {
   return (error as any)[$$safeError];
+}
+
+/** @internal */
+export function planningErrorOrFallback<T>(reason: T): T | Error {
+  const hasReason = Boolean(reason);
+  return hasReason
+    ? reason
+    : new Error("Query planning failed without an error", { cause: reason });
 }

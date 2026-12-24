@@ -1,5 +1,196 @@
 # grafast
 
+## 1.3.0
+
+### Minor Changes
+
+- [#3257](https://github.com/graphile/crystal/pull/3257)
+  [`9043312`](https://github.com/graphile/crystal/commit/90433121721ae55ddbc58bc0671343b62369aa61)
+  Thanks [@benjie](https://github.com/benjie)! - Add (experimentally) cross-step
+  batch requests as a core feature. Previously this was left for user-space to
+  solve, `loadOne`/`loadMany` had their own solution and `pgSelect`/`pgUnionAll`
+  used their own solution... Now we've standardized a common interface for all
+  of them to use in the form of the `ExecutionDetails.batch` function passed to
+  Step execute methods.
+
+  We then rewrote the aforementioned steps to use this new batching. Amongst
+  other improvements, this managed to reduce the number of SQL queries that our
+  test suite run, so hopefully it will have a positive impact on your apps too!
+
+  Batching works via an executor - your callback function - and compatible calls
+  from steps that become ready in the same tick get batched. Executors accept
+  both a list of keysets and optionally some options. The options objects are
+  deduplicated (otherwise you wouldn't get shared batching!) but you control how
+  via an `optionsMatch` spec. Similarly, each keyset in the keysets list can be
+  deduplicated via strict, tuple, or object equality checks. Results are
+  designed to be returned from the `execute` method: they remain in the caller's
+  original key order, including duplicates. Compatible calls share in-flight
+  work and cached results for the lifetime of the execution scope. Mutation
+  fields and subscription events each have their own scope.
+
+  (We also added the `defineBatchExecutor` TypeScript Identity Function to help
+  you define batch executors with strong types in your own code.)
+
+### Patch Changes
+
+- [#3266](https://github.com/graphile/crystal/pull/3266)
+  [`6290ef9`](https://github.com/graphile/crystal/commit/6290ef93dc25748c5dbc74ec35d6a79fc4f765cd)
+  Thanks [@benjie](https://github.com/benjie)! - Steps whose execute method
+  raise an error no longer gain FLAG_STOPPED - can now `trap(...)` such steps as
+  if they had instead returned an error for each value.
+
+- [#3269](https://github.com/graphile/crystal/pull/3269)
+  [`81e4bd4`](https://github.com/graphile/crystal/commit/81e4bd40e92fbab863bebe5708d335f1eac923ec)
+  Thanks [@dilame](https://github.com/dilame)! - Cache conversion of default
+  values to value nodes for schema arguments/input fields.
+
+- [#3260](https://github.com/graphile/crystal/pull/3260)
+  [`6e438e0`](https://github.com/graphile/crystal/commit/6e438e058efd6822cd2838c53e2f5c3a3af1f868)
+  Thanks [@dilame](https://github.com/dilame)! - Fix definition of
+  `Step::hasSideEffects` to avoid V8 dictionary-properties mode.
+
+- [#3258](https://github.com/graphile/crystal/pull/3258)
+  [`12a8bd0`](https://github.com/graphile/crystal/commit/12a8bd0c1df0466d42d3b2217bf964b0834169ee)
+  Thanks [@benjie](https://github.com/benjie)! - Fix a bug where `@defer`
+  incorrectly doesn't share caches (via meta) with parent execution.
+
+## 1.2.2
+
+### Patch Changes
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729)
+  Thanks [@benjie](https://github.com/benjie)! - Preserve argument defaults of
+  `0`, `false`, `""`, and `null` when an argument or its variable is omitted.
+
+  Preserve explicit `null` argument defaults declared with `extendSchema`.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729)
+  Thanks [@benjie](https://github.com/benjie)! - Stricter handling of falsy
+  values.
+
+- Updated dependencies
+  [[`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729)]:
+  - graphile-config@1.1.3
+
+## 1.2.1
+
+### Patch Changes
+
+- [#3263](https://github.com/graphile/crystal/pull/3263)
+  [`e1e0bc3`](https://github.com/graphile/crystal/commit/e1e0bc35f332b40b821e4106d1c666b5405251de)
+  Thanks [@dilame](https://github.com/dilame)! - Fix comparison typo in
+  `connection()` that could, in an extremely contrived situation, cause
+  otherwise identical connections to incorrectly deduplicate.
+
+## 1.2.0
+
+### Minor Changes
+
+- [#3156](https://github.com/graphile/crystal/pull/3156)
+  [`7c39592`](https://github.com/graphile/crystal/commit/7c39592b14290536d9db19ad811e89e7eef3388c)
+  Thanks [@benjie](https://github.com/benjie)! - Overhauls flag handling in
+  grafast internals, fixing consistency and aligning with expectations when
+  combining `sideEffect()`, `trap()`, `inhibitOnNull()` and related steps
+  through implicit (rather than explicit) dependencies in a plan resolver. Fixes
+  bug in `inhibitOnNull()` where errors from an implicit side effect would be
+  captured and consumed. Fixes bug where a side effect step that was inhibited
+  would incorrectly cause steps that followed it to be inhibited even if they
+  didn't depend on it. Optimizes layer plans: nullableBoundary now prevents
+  further propagation of side effects.
+
+- [#3122](https://github.com/graphile/crystal/pull/3122)
+  [`7d10815`](https://github.com/graphile/crystal/commit/7d1081585f94f901cf05586fe06fc259618210fc)
+  Thanks [@benjie](https://github.com/benjie)! - Improves types in
+  `@dataplan/pg` around codecs, resources, nullability, range values, and
+  resource execution arguments. Adds support for PostGraphile Pro (V5) type
+  generation.
+
+  **NOTE**: `pgResource.execute(...)` no longer accepts `pgCodec` in the
+  arguments; it was always ignored internally because the parameter codec was
+  used, now we explicitly don't accept it. `{ step, name?, pgCodec }` &rarr;
+  `{ step, name? }`
+
+  The new PostGraphile Pro (V5) plugin can generate registry, plan resolver,
+  introspection (for smart tags) and other related types, and even supports
+  correct types across multiple PostGraphile schemas in the same TypeScript
+  environment. The generated-schema-aware types provide checked schema names,
+  tables, fields, arguments, nullability, and PostgreSQL resource types where
+  available, while preserving broad fallbacks when they are not.
+
+  With this plugin, many of the standard PostGraphile APIs can become more
+  strongly typed with minimal user input. If you only have one PostGraphile
+  instance then using the default generation should be picked up automatically
+  by most plugin helpers -- `extendSchema()`, `wrapPlans()` (for the
+  filter-based form of `wrapPlans()`, pass the `scope` property to options
+  rather than adding a generic, this allows the filter return type to still be
+  inferred automatically), `pgSmartTags()`, `changeNullability()`,
+  `addPgTableCondition()`, `addPgTableOrderBy()` -- and for manual plugins you
+  can use the `scopedPlugin(...)` helper to define your plugin. If you run
+  multiple schemas then you can pass a generic (e.g.
+  `extendSchema<"public-api">(...)`) to indicate the types to use.
+
+- [#3188](https://github.com/graphile/crystal/pull/3188)
+  [`a38b59f`](https://github.com/graphile/crystal/commit/a38b59fecdfef010aab86ece61c64d42f152a166)
+  Thanks [@benjie](https://github.com/benjie)! - Expose `prepare` function that
+  performs operation planning but does not execute the operation. Useful for
+  pre-warming the operation plan cache on server start.
+
+### Patch Changes
+
+- [#3161](https://github.com/graphile/crystal/pull/3161)
+  [`8fc04f0`](https://github.com/graphile/crystal/commit/8fc04f0ecf8bfaac713992b494b94f61f942630b)
+  Thanks [@benjie](https://github.com/benjie)! - Microoptimization of flagged
+  value detection.
+
+- [#3192](https://github.com/graphile/crystal/pull/3192)
+  [`85a3d1c`](https://github.com/graphile/crystal/commit/85a3d1c4610c4e74086d6cb1f05ed25e8904da02)
+  Thanks [@benjie](https://github.com/benjie)! - Use queueMicrotask for easy
+  cross-platform compatibility
+
+- [#3179](https://github.com/graphile/crystal/pull/3179)
+  [`26a3fc4`](https://github.com/graphile/crystal/commit/26a3fc47952afe75eaafa647249f197ce06ee10e)
+  Thanks [@benjie](https://github.com/benjie)! - Minor optimization around
+  bakedInput() and lists.
+
+- [#3163](https://github.com/graphile/crystal/pull/3163)
+  [`92978f3`](https://github.com/graphile/crystal/commit/92978f39316da4e18c619be255d775d0e29843f7)
+  Thanks [@benjie](https://github.com/benjie)! - Fix types for loadOne/loadMany
+  for use with `get($loadOne, '...')` and `$loadOne.get('...')`
+
+- [#3166](https://github.com/graphile/crystal/pull/3166)
+  [`631ed94`](https://github.com/graphile/crystal/commit/631ed94ec6a26c0016ef60fc561b612139b7460c)
+  Thanks [@benjie](https://github.com/benjie)! - Experimental: add `fieldNodes`
+  to `FieldInfo`.
+
+- [#3189](https://github.com/graphile/crystal/pull/3189)
+  [`0c73163`](https://github.com/graphile/crystal/commit/0c73163f8f543ec7ef709f177346341506d6daf7)
+  Thanks [@benjie](https://github.com/benjie)! - Avoid constraint compatibility
+  checks when an operation plan has no constraints.
+
+- [#3132](https://github.com/graphile/crystal/pull/3132)
+  [`ce7a395`](https://github.com/graphile/crystal/commit/ce7a39548af4dfc830f63cdf00b7a669a01ccfcc)
+  Thanks [@copilot-swe-agent](https://github.com/apps/copilot-swe-agent)! -
+  Remove `stripInternal` from the shared TypeScript compiler options.
+  Previously, symbols tagged with `/** @internal */` were stripped from the
+  generated `.d.ts` declaration files; they will now be included. This makes
+  internal APIs visible in TypeScript but does not change any runtime behaviour.
+
+- [#3194](https://github.com/graphile/crystal/pull/3194)
+  [`4b948fc`](https://github.com/graphile/crystal/commit/4b948fc7a440887ee35f43e22fa0ae0f420ec3c1)
+  Thanks [@benjie](https://github.com/benjie)! - Fix a bug in `connection()`
+  where adding pagination arguments (e.g. `first: 0`) for a connection over a
+  full-pagination-support step would force the underlying collection to fetch
+  even when none of the data was needed for rendering (e.g. no
+  `nodes`/`edges`/`pageInfo` requested). This is particularly relevant to
+  PostGraphile queries such as `{ allRows(first: 0) { totalCount } }` which
+  would incorrectly issue two SQL queries instead of one.
+- Updated dependencies
+  [[`ce7a395`](https://github.com/graphile/crystal/commit/ce7a39548af4dfc830f63cdf00b7a669a01ccfcc)]:
+  - @graphile/lru@5.0.1
+  - graphile-config@1.1.2
+
 ## 1.1.4
 
 ### Patch Changes

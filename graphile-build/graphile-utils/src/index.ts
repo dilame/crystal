@@ -22,6 +22,7 @@ export type {
   ChangeNullabilityTypeRules,
   NullabilitySpec,
   NullabilitySpecString,
+  ScopedChangeNullabilityRules,
 } from "./makeChangeNullabilityPlugin.ts";
 export {
   changeNullability,
@@ -34,6 +35,7 @@ export type {
   ObjectResolver,
   Plans,
   Resolvers,
+  ScopedGeneratedExtensionDefinition,
 } from "./makeExtendSchemaPlugin.ts";
 export {
   extendSchema,
@@ -44,6 +46,7 @@ export type {
   PgSmartTagFilterFunction,
   PgSmartTagRule,
   PgSmartTagTags,
+  ScopedPgSmartTagRule,
   SubscribeToJSONPgSmartTagsUpdatesCallback,
   SubscribeToPgSmartTagUpdatesCallback,
   UpdateJSONPgSmartTagsCallback,
@@ -71,6 +74,9 @@ export type {
   PlanWrapperRulesGenerator,
 } from "./makeWrapPlansPlugin.ts";
 export { makeWrapPlansPlugin, wrapPlans } from "./makeWrapPlansPlugin.ts";
+export { multipassInclude } from "./multipassInclude.ts";
+export type { ScopedUtils } from "./scopedUtils.ts";
+export { scopedUtils } from "./scopedUtils.ts";
 
 /* eslint-disable @typescript-eslint/no-unused-vars */
 declare module "grafast" {
@@ -112,3 +118,19 @@ declare module "grafast" {
   }
 }
 /* eslint-enable @typescript-eslint/no-unused-vars */
+
+declare global {
+  namespace GraphileConfig {
+    interface Provides {
+      extendSchema: true;
+      wrapPlans: true;
+    }
+  }
+
+  namespace PgIntrospection {
+    interface PurposeRegistry {
+      /** Peeked to merge `pgSmartTags` rules into the tags policies see. */
+      _pgSmartTags: true;
+    }
+  }
+}
