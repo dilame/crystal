@@ -200,7 +200,7 @@ describe("resolvePermissions", () => {
     assert.strictEqual(perms.delete, true);
   });
 
-  it("does not grant a superuser's permissions to members of its role", () => {
+  it("grants superuser permissions to members only when includeNoInherit=true", () => {
     const alice = makeRole("1", "alice");
     const superuser = makeRole("2", "super", { rolsuper: true });
     const introspection = fakeIntrospection(
@@ -211,5 +211,7 @@ describe("resolvePermissions", () => {
     const perms = resolvePermissions(introspection, acls, alice);
     assert.strictEqual(perms.select, true);
     assert.strictEqual(perms.insert, false);
+    const settable = resolvePermissions(introspection, acls, alice, true);
+    assert.strictEqual(settable.insert, true);
   });
 });

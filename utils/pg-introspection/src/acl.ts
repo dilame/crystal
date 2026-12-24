@@ -560,8 +560,11 @@ export function resolvePermissions(
   includeNoInherit = false,
   isOwnerAndHasNoExplicitACLs = false,
 ): ResolvedPermissions {
-  // Unlike privileges, superuser status is not inherited through membership.
-  const isSuperuser = role.rolsuper === true;
+  const expandedRoles = expandRoles(introspection, [role], includeNoInherit);
+  // Superuser status is not inherited; members must `SET ROLE` to use it.
+  const isSuperuser = includeNoInherit
+    ? expandedRoles.some((role) => role.rolsuper)
+    : role.rolsuper === true;
 
   // Superusers have all permissions. An owner of an object has all permissions
   // _unless_ there's a specific ACL for that owner. In all other cases, just as
