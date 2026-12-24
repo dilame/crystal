@@ -664,23 +664,22 @@ export const PgPolymorphismPlugin: GraphileConfig.Plugin = {
                 otherResourceOptions!.codec.refs[relationName] = ref;
               }
 
-              // The root's own refs (from `@ref`) are fields of the interface
-              // too, so every implementation must provide them: reach them
-              // from the implementation via the root.
-              for (const [refName, rootRef] of Object.entries(
-                (resource.codec.refs ?? {}) as Record<string, PgCodecRef>,
-              )) {
-                if (otherResourceOptions!.codec.refs?.[refName]) continue;
-                otherResourceOptions!.codec.refs ??= Object.create(
-                  null,
-                ) as Record<string, any>;
-                otherResourceOptions!.codec.refs[refName] = {
-                  definition: rootRef.definition,
-                  paths: rootRef.paths.map((path) => [
-                    { relationName: sharedRelationName },
-                    ...path,
-                  ]),
-                };
+              // Interface fields must exist on every implementation, so add the
+              // root's own refs too (unless the implementation overrides them)
+              if (resource.codec.refs) {
+                const otherRefs = (otherResourceOptions!.codec.refs ??=
+                  Object.create(null) as Record<string, PgCodecRef>);
+                for (const [refName, ref] of Object.entries(
+                  resource.codec.refs,
+                )) {
+                  otherRefs[refName] ??= {
+                    definition: ref.definition,
+                    paths: ref.paths.map((path) => [
+                      { relationName: sharedRelationName },
+                      ...path,
+                    ]),
+                  };
+                }
               }
             }
           }
