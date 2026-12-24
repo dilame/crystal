@@ -6,6 +6,7 @@ import type {
   PgClassExpressionStep,
   PgClassSingleStep,
   PgCodec,
+  PgCodecWithAttributes,
   PgDeleteSingleStep,
   PgInsertSingleStep,
   PgResource,
@@ -1095,6 +1096,50 @@ const scalarComputed = EXPORTABLE(
   "scalarComputed",
 );
 
+/**
+ * If `codec` is for an implementation of an `@interface mode:relational` table,
+ * returns the computed column functions it gets from that root table, and the
+ * relation to follow to the root record to call them with.
+ */
+function getRelationalRootDetails(build: GraphileBuild.Build, codec: PgCodec) {
+  const { inflection } = build;
+  const rootCodecName = codec.extensions?.relationalInterfaceCodecName;
+  const rootCodec = rootCodecName ? build.pgCodecs[rootCodecName] : null;
+  if (!codec.attributes || rootCodec?.polymorphism?.mode !== "relational") {
+    return null;
+  }
+
+  // PgPolymorphismPlugin links each of the root's attributes to the implementation
+  const [typeAttribute] = rootCodec.polymorphism.typeAttributes;
+  const attribute = codec.attributes[typeAttribute];
+  const via = attribute?.via ?? attribute?.identicalVia;
+  if (!via) {
+    return null;
+  }
+
+  // The implementation's own columns and computed columns take precedence
+  const ownFieldNames = [
+    ...Object.keys(codec.attributes).map((attributeName) =>
+      inflection.attribute({
+        attributeName,
+        codec: codec as PgCodecWithAttributes,
+      }),
+    ),
+    ...(build[$$computed].get(codec) ?? []).map((resource) =>
+      inflection.computedAttributeField({ resource }),
+    ),
+  ];
+  return {
+    relationName: typeof via === "string" ? via : via.relation,
+    sources: (build[$$computed].get(rootCodec) ?? []).filter(
+      (resource) =>
+        !ownFieldNames.includes(
+          inflection.computedAttributeField({ resource }),
+        ),
+    ),
+  };
+}
+
 function modFields(
   fields: GraphileBuild.GrafastFieldConfigMap<any>,
   build: GraphileBuild.Build,
@@ -1140,21 +1185,28 @@ function modFields(
     ) {
       return fields;
     }
-    // TODO: remove this and fix issue where computed columns are not added to polymorphic types
-    return fields;
+    // TODO: remove this and fix issue where computed columns are not added to `mode:single` polymorphic types
+    if (pgPolymorphism.mode === "single") {
+      return fields;
+    }
   } else {
     if (!(isPgClassType && pgCodec) && !isRootQuery && !isRootMutation) {
       return fields;
     }
   }
 
-  // TODO: factor in where computed column is added to `mode:relational` base (shared) table
+  const relationalRoot = pgCodec
+    ? getRelationalRootDetails(build, pgCodec)
+    : null;
   const procSources = isRootQuery
     ? build[$$rootQuery]
     : isRootMutation
       ? build[$$rootMutation]
       : pgCodec
-        ? (build[$$computed].get(pgCodec) ?? [])
+        ? [
+            ...(build[$$computed].get(pgCodec) ?? []),
+            ...(relationalRoot?.sources ?? []),
+          ]
         : [];
   if (procSources.length === 0) {
     return fields;
@@ -1172,7 +1224,7 @@ function modFields(
           offset,
         );
 
-        const getSelectPlanFromParentAndArgs: FieldPlanResolver<
+        const getSelectPlanFromRecordAndArgs: FieldPlanResolver<
           Step,
           any,
           any
@@ -1225,6 +1277,19 @@ function modFields(
                   [makeArgs, pgFunctionArgumentsFromArgs, resource],
                   `${resource.name}_getSelectPlanFromParentAndArgs`,
                 );
+        const getSelectPlanFromParentAndArgs: FieldPlanResolver<any, any, any> =
+          relationalRoot?.sources.includes(resource)
+            ? EXPORTABLE(
+                (getSelectPlanFromRecordAndArgs, relationName) =>
+                  ($in: PgSelectSingleStep, args, info) =>
+                    getSelectPlanFromRecordAndArgs(
+                      $in.singleRelation(relationName),
+                      args,
+                      info,
+                    ),
+                [getSelectPlanFromRecordAndArgs, relationalRoot.relationName],
+              )
+            : getSelectPlanFromRecordAndArgs;
 
         if (isRootMutation) {
           // mutation type

@@ -2153,6 +2153,7 @@ type RelationalChecklist implements RelationalItem {
   createdAt: Datetime!
   id: Int!
   isExplicitlyArchived: Boolean!
+  meaningOfLife: Int
   parentId: Int
 
   """Reads a single `Person` that is related to this `RelationalChecklist`."""
@@ -2373,6 +2374,7 @@ type RelationalChecklistItem implements RelationalItem {
   description: String!
   id: Int!
   isExplicitlyArchived: Boolean!
+  meaningOfLife: Int
   note: String
   parentId: Int
 
@@ -2714,6 +2716,7 @@ type RelationalDivider implements RelationalItem {
   createdAt: Datetime!
   id: Int!
   isExplicitlyArchived: Boolean!
+  meaningOfLife: Int
   parentId: Int
 
   """Reads a single `Person` that is related to this `RelationalDivider`."""
@@ -2995,6 +2998,7 @@ interface RelationalItem {
   createdAt: Datetime!
   id: Int!
   isExplicitlyArchived: Boolean!
+  meaningOfLife: Int
   parentId: Int
 
   """Reads a single `Person` that is related to this `RelationalItem`."""
@@ -3362,6 +3366,7 @@ type RelationalPost implements RelationalItem {
   description: String
   id: Int!
   isExplicitlyArchived: Boolean!
+  meaningOfLife: Int
   note: String
   parentId: Int
 
@@ -3647,6 +3652,7 @@ type RelationalTopic implements RelationalItem {
   createdAt: Datetime!
   id: Int!
   isExplicitlyArchived: Boolean!
+  meaningOfLife: Int
   parentFn: RelationalItem
   parentId: Int
 

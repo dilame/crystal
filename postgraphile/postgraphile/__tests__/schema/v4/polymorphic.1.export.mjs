@@ -4764,6 +4764,10 @@ const SingleTablePost_priorityByPriorityIdPlan = $record => spec_resource_priori
   id: $record.get("priority_id")
 });
 const resource_relational_topics_parent_fnPgResource = registry.pgResources["relational_topics_parent_fn"];
+const resource_relational_items_meaning_of_lifePgResource = registry.pgResources["relational_items_meaning_of_life"];
+const relational_items_meaning_of_life_getSelectPlanFromParentAndArgs = ($in, args, _info) => {
+  return scalarComputed(resource_relational_items_meaning_of_lifePgResource, $in, makeArgs_first_party_vulnerabilities_cvss_score_int(args));
+};
 const MovieCollection_col001Plan = $record => {
   return $record.get("col_001");
 };
@@ -7228,6 +7232,7 @@ interface RelationalItem implements Node {
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
   """
   nodeId: ID!
+  meaningOfLife: Int
   id: Int!
   type: ItemType!
   parentId: Int
@@ -8618,6 +8623,7 @@ type RelationalTopic implements Node & RelationalItem {
   """
   nodeId: ID!
   parentFn: RelationalItem
+  meaningOfLife: Int
   title: String!
   id: Int!
   type: ItemType!
@@ -8882,6 +8888,7 @@ type RelationalPost implements Node & RelationalItem {
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
   """
   nodeId: ID!
+  meaningOfLife: Int
   title: String!
   description: String
   note: String
@@ -9068,6 +9075,7 @@ type RelationalDivider implements Node & RelationalItem {
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
   """
   nodeId: ID!
+  meaningOfLife: Int
   title: String
   color: String
   id: Int!
@@ -9253,6 +9261,7 @@ type RelationalChecklist implements Node & RelationalItem {
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
   """
   nodeId: ID!
+  meaningOfLife: Int
   title: String!
   id: Int!
   type: ItemType!
@@ -9437,6 +9446,7 @@ type RelationalChecklistItem implements Node & RelationalItem {
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
   """
   nodeId: ID!
+  meaningOfLife: Int
   description: String!
   note: String
   id: Int!
@@ -17561,6 +17571,9 @@ export const objects = {
       authorId: SingleTableTopic_authorIdPlan,
       createdAt: SingleTableTopic_createdAtPlan,
       isExplicitlyArchived: SingleTableTopic_isExplicitlyArchivedPlan,
+      meaningOfLife($in, args, info) {
+        return relational_items_meaning_of_life_getSelectPlanFromParentAndArgs($in.singleRelation("relationalItemsByMyChecklistItemId"), args, info);
+      },
       nodeId($parent) {
         const specifier = nodeIdHandler_RelationalChecklist.plan($parent);
         return lambda(specifier, nodeIdCodecs[nodeIdHandler_RelationalChecklist.codec.name].encode);
@@ -17700,6 +17713,9 @@ export const objects = {
       authorId: SingleTableTopic_authorIdPlan,
       createdAt: SingleTableTopic_createdAtPlan,
       isExplicitlyArchived: SingleTableTopic_isExplicitlyArchivedPlan,
+      meaningOfLife($in, args, info) {
+        return relational_items_meaning_of_life_getSelectPlanFromParentAndArgs($in.singleRelation("relationalItemsByMyChecklistItemItemId"), args, info);
+      },
       nodeId($parent) {
         const specifier = nodeIdHandler_RelationalChecklistItem.plan($parent);
         return lambda(specifier, nodeIdCodecs[nodeIdHandler_RelationalChecklistItem.codec.name].encode);
@@ -17851,6 +17867,9 @@ export const objects = {
       authorId: SingleTableTopic_authorIdPlan,
       createdAt: SingleTableTopic_createdAtPlan,
       isExplicitlyArchived: SingleTableTopic_isExplicitlyArchivedPlan,
+      meaningOfLife($in, args, info) {
+        return relational_items_meaning_of_life_getSelectPlanFromParentAndArgs($in.singleRelation("relationalItemsByMyDividerItemId"), args, info);
+      },
       nodeId($parent) {
         const specifier = nodeIdHandler_RelationalDivider.plan($parent);
         return lambda(specifier, nodeIdCodecs[nodeIdHandler_RelationalDivider.codec.name].encode);
@@ -18054,6 +18073,9 @@ export const objects = {
       authorId: SingleTableTopic_authorIdPlan,
       createdAt: SingleTableTopic_createdAtPlan,
       isExplicitlyArchived: SingleTableTopic_isExplicitlyArchivedPlan,
+      meaningOfLife($in, args, info) {
+        return relational_items_meaning_of_life_getSelectPlanFromParentAndArgs($in.singleRelation("relationalItemsByMyPostItemId"), args, info);
+      },
       nodeId($parent) {
         const specifier = nodeIdHandler_RelationalPost.plan($parent);
         return lambda(specifier, nodeIdCodecs[nodeIdHandler_RelationalPost.codec.name].encode);
@@ -18199,6 +18221,9 @@ export const objects = {
       authorId: SingleTableTopic_authorIdPlan,
       createdAt: SingleTableTopic_createdAtPlan,
       isExplicitlyArchived: SingleTableTopic_isExplicitlyArchivedPlan,
+      meaningOfLife($in, args, info) {
+        return relational_items_meaning_of_life_getSelectPlanFromParentAndArgs($in.singleRelation("relationalItemsByMyTopicItemId"), args, info);
+      },
       nodeId($parent) {
         const specifier = nodeIdHandler_RelationalTopic.plan($parent);
         return lambda(specifier, nodeIdCodecs[nodeIdHandler_RelationalTopic.codec.name].encode);

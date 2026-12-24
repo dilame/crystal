@@ -4864,6 +4864,10 @@ const SingleTablePost_priorityByPriorityIdPlan = $record => otherSource_prioriti
 });
 const resource_relational_topicsPgResource = registry.pgResources["relational_topics"];
 const resource_relational_topics_parent_fnPgResource = registry.pgResources["relational_topics_parent_fn"];
+const resource_relational_items_meaning_of_lifePgResource = registry.pgResources["relational_items_meaning_of_life"];
+const relational_items_meaning_of_life_getSelectPlanFromParentAndArgs = ($in, args, _info) => {
+  return scalarComputed(resource_relational_items_meaning_of_lifePgResource, $in, makeArgs_first_party_vulnerabilities_cvss_score_int(args));
+};
 const resource_relational_postsPgResource = registry.pgResources["relational_posts"];
 const resource_relational_dividersPgResource = registry.pgResources["relational_dividers"];
 const resource_relational_checklistsPgResource = registry.pgResources["relational_checklists"];
@@ -7337,6 +7341,7 @@ type RelationalItemConnection {
 }
 
 interface RelationalItem {
+  meaningOfLife: Int
   rowId: Int!
   type: ItemType!
   parentId: Int
@@ -8635,6 +8640,7 @@ type SingleTableChecklistItem implements SingleTableItem {
 
 type RelationalTopic implements RelationalItem {
   parentFn: RelationalItem
+  meaningOfLife: Int
   title: String!
   rowId: Int!
   type: ItemType!
@@ -8895,6 +8901,7 @@ enum RelationalItemRelationCompositePkOrderBy {
 }
 
 type RelationalPost implements RelationalItem {
+  meaningOfLife: Int
   title: String!
   description: String
   note: String
@@ -9077,6 +9084,7 @@ type RelationalPost implements RelationalItem {
 }
 
 type RelationalDivider implements RelationalItem {
+  meaningOfLife: Int
   title: String
   color: String
   rowId: Int!
@@ -9258,6 +9266,7 @@ type RelationalDivider implements RelationalItem {
 }
 
 type RelationalChecklist implements RelationalItem {
+  meaningOfLife: Int
   title: String!
   rowId: Int!
   type: ItemType!
@@ -9438,6 +9447,7 @@ type RelationalChecklist implements RelationalItem {
 }
 
 type RelationalChecklistItem implements RelationalItem {
+  meaningOfLife: Int
   description: String!
   note: String
   rowId: Int!
@@ -17543,6 +17553,9 @@ export const objects = {
       authorId: SingleTableTopic_authorIdPlan,
       createdAt: SingleTableTopic_createdAtPlan,
       isExplicitlyArchived: SingleTableTopic_isExplicitlyArchivedPlan,
+      meaningOfLife($in, args, info) {
+        return relational_items_meaning_of_life_getSelectPlanFromParentAndArgs($in.singleRelation("relationalItemsByMyChecklistItemId"), args, info);
+      },
       parentId: SingleTableTopic_parentIdPlan,
       personByAuthorId($record) {
         const $people = otherSource_peoplePgResource.find();
@@ -17685,6 +17698,9 @@ export const objects = {
       authorId: SingleTableTopic_authorIdPlan,
       createdAt: SingleTableTopic_createdAtPlan,
       isExplicitlyArchived: SingleTableTopic_isExplicitlyArchivedPlan,
+      meaningOfLife($in, args, info) {
+        return relational_items_meaning_of_life_getSelectPlanFromParentAndArgs($in.singleRelation("relationalItemsByMyChecklistItemItemId"), args, info);
+      },
       parentId: SingleTableTopic_parentIdPlan,
       personByAuthorId($record) {
         const $people = otherSource_peoplePgResource.find();
@@ -17827,6 +17843,9 @@ export const objects = {
       authorId: SingleTableTopic_authorIdPlan,
       createdAt: SingleTableTopic_createdAtPlan,
       isExplicitlyArchived: SingleTableTopic_isExplicitlyArchivedPlan,
+      meaningOfLife($in, args, info) {
+        return relational_items_meaning_of_life_getSelectPlanFromParentAndArgs($in.singleRelation("relationalItemsByMyDividerItemId"), args, info);
+      },
       parentId: SingleTableTopic_parentIdPlan,
       personByAuthorId($record) {
         const $people = otherSource_peoplePgResource.find();
@@ -18020,6 +18039,9 @@ export const objects = {
       authorId: SingleTableTopic_authorIdPlan,
       createdAt: SingleTableTopic_createdAtPlan,
       isExplicitlyArchived: SingleTableTopic_isExplicitlyArchivedPlan,
+      meaningOfLife($in, args, info) {
+        return relational_items_meaning_of_life_getSelectPlanFromParentAndArgs($in.singleRelation("relationalItemsByMyPostItemId"), args, info);
+      },
       parentId: SingleTableTopic_parentIdPlan,
       personByAuthorId($record) {
         const $people = otherSource_peoplePgResource.find();
@@ -18162,6 +18184,9 @@ export const objects = {
       authorId: SingleTableTopic_authorIdPlan,
       createdAt: SingleTableTopic_createdAtPlan,
       isExplicitlyArchived: SingleTableTopic_isExplicitlyArchivedPlan,
+      meaningOfLife($in, args, info) {
+        return relational_items_meaning_of_life_getSelectPlanFromParentAndArgs($in.singleRelation("relationalItemsByMyTopicItemId"), args, info);
+      },
       parentFn($in, args, _info) {
         const details = pgFunctionArgumentsFromArgs($in, makeArgs_first_party_vulnerabilities_cvss_score_int(args));
         return resource_relational_topics_parent_fnPgResource.execute(details.selectArgs);

@@ -4689,6 +4689,7 @@ type RelationalChecklist implements Node & RelationalItem {
   createdAt: Datetime!
   id: Int!
   isExplicitlyArchived: Boolean!
+  meaningOfLife: Int
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
@@ -4914,6 +4915,7 @@ type RelationalChecklistItem implements Node & RelationalItem {
   description: String!
   id: Int!
   isExplicitlyArchived: Boolean!
+  meaningOfLife: Int
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
@@ -5260,6 +5262,7 @@ type RelationalDivider implements Node & RelationalItem {
   createdAt: Datetime!
   id: Int!
   isExplicitlyArchived: Boolean!
+  meaningOfLife: Int
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
@@ -5546,6 +5549,7 @@ interface RelationalItem implements Node {
   createdAt: Datetime!
   id: Int!
   isExplicitlyArchived: Boolean!
+  meaningOfLife: Int
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
@@ -5958,6 +5962,7 @@ type RelationalPost implements Node & RelationalItem {
   description: String
   id: Int!
   isExplicitlyArchived: Boolean!
+  meaningOfLife: Int
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
@@ -6248,6 +6253,7 @@ type RelationalTopic implements Node & RelationalItem {
   createdAt: Datetime!
   id: Int!
   isExplicitlyArchived: Boolean!
+  meaningOfLife: Int
 
   """
   A globally unique identifier. Can be used in various places throughout the system to identify this single value.
