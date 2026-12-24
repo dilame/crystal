@@ -510,10 +510,15 @@ function _expandRolesUncached(
   const addRole = (member: PgRoles) => {
     if (!allRoles.has(member)) {
       allRoles.add(member);
-      if (includeNoInherit || member.rolinherit !== false) {
-        const memberships = authMembersByMemberId.get(member._id);
-        if (memberships) {
-          for (const membership of memberships) {
+      const memberships = authMembersByMemberId.get(member._id);
+      if (memberships) {
+        for (const membership of memberships) {
+          // Since PostgreSQL 16 each membership has its own INHERIT option; the
+          // role's is only the default for new memberships.
+          if (
+            includeNoInherit ||
+            (membership.inherit_option ?? member.rolinherit) !== false
+          ) {
             const role = getRole(introspection, membership.roleid);
             addRole(role);
           }

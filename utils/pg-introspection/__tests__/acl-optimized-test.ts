@@ -33,7 +33,10 @@ function makeRole(
 
 function fakeIntrospection(
   roles: PgRoles[],
-  authMembers: Pick<PgAuthMembers, "member" | "roleid">[] = [],
+  authMembers: Pick<
+    PgAuthMembers,
+    "member" | "roleid" | "inherit_option"
+  >[] = [],
 ): Introspection {
   return augmentIntrospectionData({}, {
     ...rawIntrospectionResults,
@@ -113,6 +116,22 @@ describe("expandRoles", () => {
     );
     const result = expandRoles(introspection, [alice], true);
     assert.ok(result.includes(editors));
+  });
+
+  it("prefers the membership's INHERIT option over the role's", () => {
+    const alice = makeRole("1", "alice", { rolinherit: false });
+    const bob = makeRole("2", "bob", { rolinherit: true });
+    const editors = makeRole("3", "editors");
+    const introspection = fakeIntrospection(
+      [alice, bob, editors],
+      [
+        { member: "1", roleid: "3", inherit_option: true },
+        { member: "2", roleid: "3", inherit_option: false },
+      ],
+    );
+    assert.ok(expandRoles(introspection, [alice]).includes(editors));
+    assert.ok(!expandRoles(introspection, [bob]).includes(editors));
+    assert.ok(expandRoles(introspection, [bob], true).includes(editors));
   });
 
   it("returns cached result for repeated calls", () => {
