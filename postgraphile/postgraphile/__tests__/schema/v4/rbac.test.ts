@@ -54,3 +54,20 @@ test.each([true, false])(
       { gather: { pgMultipassIntrospection: multipass } },
     )(),
 );
+
+test(
+  "includes interfaces from composite types the role can use",
+  core.test(
+    undefined,
+    "polymorphic",
+    { ignoreRBAC: false },
+    `
+      grant usage on schema polymorphic to postgraphile_test_authenticator;
+      grant select on all tables in schema polymorphic to postgraphile_test_authenticator;
+    `,
+    (schema) => {
+      const query = assertObjectType(schema.getQueryType()).getFields();
+      expect(query.allApplications).toBeDefined();
+    },
+  ),
+);

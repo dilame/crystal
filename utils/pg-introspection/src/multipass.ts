@@ -191,6 +191,8 @@ function entrypointQuery<TEntities extends EntityType>(
         )
         when relkind = 'S'
         then pg_catalog.has_sequence_privilege(ar.oid, pg_class.oid, 'USAGE,SELECT,UPDATE')
+        when relkind = 'c'
+        then pg_catalog.has_type_privilege(ar.oid, reltype, 'USAGE')
         else false
       end
     )`;
