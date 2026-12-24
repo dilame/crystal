@@ -790,6 +790,7 @@ declare global {
 
     interface ScopeInterfaceFieldsField extends ScopeInterfaceFields {
       fieldName: string;
+      fieldBehaviorScope?: string;
     }
     interface ContextInterfaceFieldsField extends ContextInterfaceFields {
       scope: ScopeInterfaceFieldsField;

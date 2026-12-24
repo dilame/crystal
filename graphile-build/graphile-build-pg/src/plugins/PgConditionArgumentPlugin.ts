@@ -153,6 +153,7 @@ export const PgConditionArgumentPlugin: GraphileConfig.Plugin = {
       },
 
       GraphQLObjectType_fields_field_args: commonFn,
+      GraphQLInterfaceType_fields_field_args: commonFn,
     },
   },
 };
@@ -160,7 +161,9 @@ export const PgConditionArgumentPlugin: GraphileConfig.Plugin = {
 function commonFn(
   args: GrafastFieldConfigArgumentMap,
   build: GraphileBuild.Build,
-  context: GraphileBuild.ContextObjectFieldsFieldArgs,
+  context:
+    | GraphileBuild.ContextObjectFieldsFieldArgs
+    | GraphileBuild.ContextInterfaceFieldsFieldArgs,
 ) {
   const { scope, Self } = context;
 

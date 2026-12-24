@@ -4114,10 +4114,61 @@ const resourceByTypeName6 = {
   FirstPartyVulnerability: paths_0_resource_first_party_vulnerabilitiesPgResource,
   ThirdPartyVulnerability: paths_1_resource_third_party_vulnerabilitiesPgResource
 };
+const ApplicationCondition_nameApply = ($condition, val) => applyAttributeCondition("name", TYPES.text, $condition, val);
+const ApplicationCondition_lastDeployedApply = ($condition, val) => applyAttributeCondition("last_deployed", TYPES.timestamptz, $condition, val);
+const ApplicationOrderBy_ROW_ID_ASCApply = queryBuilder => {
+  queryBuilder.orderBy({
+    attribute: "id",
+    direction: "ASC"
+  });
+};
+const ApplicationOrderBy_ROW_ID_DESCApply = queryBuilder => {
+  queryBuilder.orderBy({
+    attribute: "id",
+    direction: "DESC"
+  });
+};
+const ApplicationOrderBy_NAME_ASCApply = queryBuilder => {
+  queryBuilder.orderBy({
+    attribute: "name",
+    direction: "ASC"
+  });
+};
+const ApplicationOrderBy_NAME_DESCApply = queryBuilder => {
+  queryBuilder.orderBy({
+    attribute: "name",
+    direction: "DESC"
+  });
+};
+const ApplicationOrderBy_LAST_DEPLOYED_ASCApply = queryBuilder => {
+  queryBuilder.orderBy({
+    attribute: "last_deployed",
+    direction: "ASC"
+  });
+};
+const ApplicationOrderBy_LAST_DEPLOYED_DESCApply = queryBuilder => {
+  queryBuilder.orderBy({
+    attribute: "last_deployed",
+    direction: "DESC"
+  });
+};
 const resourceByTypeName7 = {
   __proto__: null,
   Organization: otherSource_organizationsPgResource,
   Person: otherSource_peoplePgResource
+};
+const VulnerabilityCondition_cvssScoreApply = ($condition, val) => applyAttributeCondition("cvss_score", TYPES.float, $condition, val);
+const VulnerabilityOrderBy_CVSS_SCORE_ASCApply = queryBuilder => {
+  queryBuilder.orderBy({
+    attribute: "cvss_score",
+    direction: "ASC"
+  });
+};
+const VulnerabilityOrderBy_CVSS_SCORE_DESCApply = queryBuilder => {
+  queryBuilder.orderBy({
+    attribute: "cvss_score",
+    direction: "DESC"
+  });
 };
 const AwsApplicationFirstPartyVulnerability_awsApplicationIdPlan = $record => {
   return $record.get("aws_application_id");
@@ -4663,57 +4714,6 @@ const AwsApplicationThirdPartyVulnerabilityOrderBy_THIRD_PARTY_VULNERABILITY_ID_
     direction: "DESC"
   });
 };
-const ApplicationCondition_nameApply = ($condition, val) => applyAttributeCondition("name", TYPES.text, $condition, val);
-const ApplicationCondition_lastDeployedApply = ($condition, val) => applyAttributeCondition("last_deployed", TYPES.timestamptz, $condition, val);
-const ApplicationOrderBy_ROW_ID_ASCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "id",
-    direction: "ASC"
-  });
-};
-const ApplicationOrderBy_ROW_ID_DESCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "id",
-    direction: "DESC"
-  });
-};
-const ApplicationOrderBy_NAME_ASCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "name",
-    direction: "ASC"
-  });
-};
-const ApplicationOrderBy_NAME_DESCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "name",
-    direction: "DESC"
-  });
-};
-const ApplicationOrderBy_LAST_DEPLOYED_ASCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "last_deployed",
-    direction: "ASC"
-  });
-};
-const ApplicationOrderBy_LAST_DEPLOYED_DESCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "last_deployed",
-    direction: "DESC"
-  });
-};
-const VulnerabilityCondition_cvssScoreApply = ($condition, val) => applyAttributeCondition("cvss_score", TYPES.float, $condition, val);
-const VulnerabilityOrderBy_CVSS_SCORE_ASCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "cvss_score",
-    direction: "ASC"
-  });
-};
-const VulnerabilityOrderBy_CVSS_SCORE_DESCApply = queryBuilder => {
-  queryBuilder.orderBy({
-    attribute: "cvss_score",
-    direction: "DESC"
-  });
-};
 const SingleTableItemCondition_typeApply = ($condition, val) => applyAttributeCondition("type", itemTypeCodec, $condition, val);
 const SingleTableItemCondition_parentIdApply = ($condition, val) => applyAttributeCondition("parent_id", TYPES.int, $condition, val);
 const SingleTableItemCondition_rootTopicIdApply = ($condition, val) => applyAttributeCondition("root_topic_id", TYPES.int, $condition, val);
@@ -4838,23 +4838,23 @@ const RelationalItemRelation_relationalItemByChildIdPlan = $record => otherSourc
 const RelationalItemRelation_relationalItemByParentIdPlan = $record => otherSource_relational_itemsPgResource.get({
   id: $record.get("parent_id")
 });
-const resource_relational_item_relation_composite_pksPgResource = registry.pgResources["relational_item_relation_composite_pks"];
-const SingleTableItemRelation_singleTableItemByChildIdPlan = $record => otherSource_single_table_itemsPgResource.get({
-  id: $record.get("child_id")
-});
-const SingleTableItemRelationCondition_childIdApply = ($condition, val) => applyAttributeCondition("child_id", TYPES.int, $condition, val);
-const SingleTableItemRelationOrderBy_CHILD_ID_ASCApply = queryBuilder => {
+const RelationalItemRelationCondition_childIdApply = ($condition, val) => applyAttributeCondition("child_id", TYPES.int, $condition, val);
+const RelationalItemRelationOrderBy_CHILD_ID_ASCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "child_id",
     direction: "ASC"
   });
 };
-const SingleTableItemRelationOrderBy_CHILD_ID_DESCApply = queryBuilder => {
+const RelationalItemRelationOrderBy_CHILD_ID_DESCApply = queryBuilder => {
   queryBuilder.orderBy({
     attribute: "child_id",
     direction: "DESC"
   });
 };
+const resource_relational_item_relation_composite_pksPgResource = registry.pgResources["relational_item_relation_composite_pks"];
+const SingleTableItemRelation_singleTableItemByChildIdPlan = $record => otherSource_single_table_itemsPgResource.get({
+  id: $record.get("child_id")
+});
 const SingleTablePost_priorityIdPlan = $record => {
   return $record.get("priority_id");
 };
@@ -5654,6 +5654,14 @@ interface SingleTableItem {
 
     """Read all values in the set after (below) this cursor."""
     after: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: SingleTableItemCondition
+
+    """The method to use when ordering \`SingleTableItem\`."""
+    orderBy: [SingleTableItemOrderBy!] = [PRIMARY_KEY_ASC]
   ): SingleTableItemConnection!
 
   """
@@ -5677,6 +5685,14 @@ interface SingleTableItem {
 
     """Read all values in the set after (below) this cursor."""
     after: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: SingleTableItemRelationCondition
+
+    """The method to use when ordering \`SingleTableItemRelation\`."""
+    orderBy: [SingleTableItemRelationOrderBy!] = [PRIMARY_KEY_ASC]
   ): SingleTableItemRelationConnection!
 
   """
@@ -5700,6 +5716,14 @@ interface SingleTableItem {
 
     """Read all values in the set after (below) this cursor."""
     after: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: SingleTableItemRelationCondition
+
+    """The method to use when ordering \`SingleTableItemRelation\`."""
+    orderBy: [SingleTableItemRelationOrderBy!] = [PRIMARY_KEY_ASC]
   ): SingleTableItemRelationConnection!
 
   """
@@ -5723,6 +5747,14 @@ interface SingleTableItem {
 
     """Read all values in the set after (below) this cursor."""
     after: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: SingleTableItemRelationCompositePkCondition
+
+    """The method to use when ordering \`SingleTableItemRelationCompositePk\`."""
+    orderBy: [SingleTableItemRelationCompositePkOrderBy!] = [PRIMARY_KEY_ASC]
   ): SingleTableItemRelationCompositePkConnection!
 
   """
@@ -5746,6 +5778,14 @@ interface SingleTableItem {
 
     """Read all values in the set after (below) this cursor."""
     after: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: SingleTableItemRelationCompositePkCondition
+
+    """The method to use when ordering \`SingleTableItemRelationCompositePk\`."""
+    orderBy: [SingleTableItemRelationCompositePkOrderBy!] = [PRIMARY_KEY_ASC]
   ): SingleTableItemRelationCompositePkConnection!
 
   """
@@ -6285,8 +6325,16 @@ interface Application {
     """Read all values in the set after (below) this cursor."""
     after: Cursor
 
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: VulnerabilityCondition
+
     """Filter results to only those of the given types"""
     only: [VulnerabilityType!] @deprecated(reason: "EXPERIMENTAL")
+
+    """The method to use when ordering \`Vulnerability\`."""
+    orderBy: [VulnerabilityOrderBy!]
   ): VulnerabilityConnection!
 
   """
@@ -6337,8 +6385,16 @@ interface Vulnerability {
     """Read all values in the set after (below) this cursor."""
     after: Cursor
 
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: ApplicationCondition
+
     """Filter results to only those of the given types"""
     only: [ApplicationType!] @deprecated(reason: "EXPERIMENTAL")
+
+    """The method to use when ordering \`Application\`."""
+    orderBy: [ApplicationOrderBy!]
   ): ApplicationConnection!
 
   """Reads and enables pagination through a set of \`PersonOrOrganization\`."""
@@ -6386,9 +6442,35 @@ type PageInfo {
   endCursor: Cursor
 }
 
+"""
+A condition to be used against \`Application\` object types. All fields are tested
+for equality and combined with a logical ‘and.’
+"""
+input ApplicationCondition {
+  """Checks for equality with the object’s \`rowId\` field."""
+  rowId: Int
+
+  """Checks for equality with the object’s \`name\` field."""
+  name: String
+
+  """Checks for equality with the object’s \`lastDeployed\` field."""
+  lastDeployed: Datetime
+}
+
 enum ApplicationType {
   AwsApplication
   GcpApplication
+}
+
+"""Methods to use when ordering \`Application\`."""
+enum ApplicationOrderBy {
+  NATURAL
+  ROW_ID_ASC
+  ROW_ID_DESC
+  NAME_ASC
+  NAME_DESC
+  LAST_DEPLOYED_ASC
+  LAST_DEPLOYED_DESC
 }
 
 """A connection to a list of \`PersonOrOrganization\` values."""
@@ -6425,9 +6507,35 @@ type VulnerabilityEdge {
   node: Vulnerability
 }
 
+"""
+A condition to be used against \`Vulnerability\` object types. All fields are
+tested for equality and combined with a logical ‘and.’
+"""
+input VulnerabilityCondition {
+  """Checks for equality with the object’s \`rowId\` field."""
+  rowId: Int
+
+  """Checks for equality with the object’s \`name\` field."""
+  name: String
+
+  """Checks for equality with the object’s \`cvssScore\` field."""
+  cvssScore: Float
+}
+
 enum VulnerabilityType {
   FirstPartyVulnerability
   ThirdPartyVulnerability
+}
+
+"""Methods to use when ordering \`Vulnerability\`."""
+enum VulnerabilityOrderBy {
+  NATURAL
+  ROW_ID_ASC
+  ROW_ID_DESC
+  NAME_ASC
+  NAME_DESC
+  CVSS_SCORE_ASC
+  CVSS_SCORE_DESC
 }
 
 """
@@ -7021,32 +7129,6 @@ enum GcpApplicationThirdPartyVulnerabilityOrderBy {
   THIRD_PARTY_VULNERABILITY_ID_DESC
 }
 
-"""
-A condition to be used against \`Application\` object types. All fields are tested
-for equality and combined with a logical ‘and.’
-"""
-input ApplicationCondition {
-  """Checks for equality with the object’s \`rowId\` field."""
-  rowId: Int
-
-  """Checks for equality with the object’s \`name\` field."""
-  name: String
-
-  """Checks for equality with the object’s \`lastDeployed\` field."""
-  lastDeployed: Datetime
-}
-
-"""Methods to use when ordering \`Application\`."""
-enum ApplicationOrderBy {
-  NATURAL
-  ROW_ID_ASC
-  ROW_ID_DESC
-  NAME_ASC
-  NAME_DESC
-  LAST_DEPLOYED_ASC
-  LAST_DEPLOYED_DESC
-}
-
 """A \`GcpApplicationThirdPartyVulnerability\` edge in the connection."""
 type GcpApplicationThirdPartyVulnerabilityEdge {
   """A cursor for use in pagination."""
@@ -7054,32 +7136,6 @@ type GcpApplicationThirdPartyVulnerabilityEdge {
 
   """The \`GcpApplicationThirdPartyVulnerability\` at the end of the edge."""
   node: GcpApplicationThirdPartyVulnerability
-}
-
-"""
-A condition to be used against \`Vulnerability\` object types. All fields are
-tested for equality and combined with a logical ‘and.’
-"""
-input VulnerabilityCondition {
-  """Checks for equality with the object’s \`rowId\` field."""
-  rowId: Int
-
-  """Checks for equality with the object’s \`name\` field."""
-  name: String
-
-  """Checks for equality with the object’s \`cvssScore\` field."""
-  cvssScore: Float
-}
-
-"""Methods to use when ordering \`Vulnerability\`."""
-enum VulnerabilityOrderBy {
-  NATURAL
-  ROW_ID_ASC
-  ROW_ID_DESC
-  NAME_ASC
-  NAME_DESC
-  CVSS_SCORE_ASC
-  CVSS_SCORE_DESC
 }
 
 """A \`GcpApplicationFirstPartyVulnerability\` edge in the connection."""
@@ -7380,6 +7436,14 @@ interface RelationalItem {
 
     """Read all values in the set after (below) this cursor."""
     after: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: RelationalItemCondition
+
+    """The method to use when ordering \`RelationalItem\`."""
+    orderBy: [RelationalItemOrderBy!] = [PRIMARY_KEY_ASC]
   ): RelationalItemConnection!
 
   """
@@ -7403,6 +7467,14 @@ interface RelationalItem {
 
     """Read all values in the set after (below) this cursor."""
     after: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: RelationalItemRelationCondition
+
+    """The method to use when ordering \`RelationalItemRelation\`."""
+    orderBy: [RelationalItemRelationOrderBy!] = [PRIMARY_KEY_ASC]
   ): RelationalItemRelationConnection!
 
   """
@@ -7426,6 +7498,14 @@ interface RelationalItem {
 
     """Read all values in the set after (below) this cursor."""
     after: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: RelationalItemRelationCondition
+
+    """The method to use when ordering \`RelationalItemRelation\`."""
+    orderBy: [RelationalItemRelationOrderBy!] = [PRIMARY_KEY_ASC]
   ): RelationalItemRelationConnection!
 
   """
@@ -7449,6 +7529,14 @@ interface RelationalItem {
 
     """Read all values in the set after (below) this cursor."""
     after: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: RelationalItemRelationCompositePkCondition
+
+    """The method to use when ordering \`RelationalItemRelationCompositePk\`."""
+    orderBy: [RelationalItemRelationCompositePkOrderBy!] = [PRIMARY_KEY_ASC]
   ): RelationalItemRelationCompositePkConnection!
 
   """
@@ -7472,103 +7560,15 @@ interface RelationalItem {
 
     """Read all values in the set after (below) this cursor."""
     after: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: RelationalItemRelationCompositePkCondition
+
+    """The method to use when ordering \`RelationalItemRelationCompositePk\`."""
+    orderBy: [RelationalItemRelationCompositePkOrderBy!] = [PRIMARY_KEY_ASC]
   ): RelationalItemRelationCompositePkConnection!
-}
-
-"""A connection to a list of \`RelationalItemRelation\` values."""
-type RelationalItemRelationConnection {
-  """A list of \`RelationalItemRelation\` objects."""
-  nodes: [RelationalItemRelation]!
-
-  """
-  A list of edges which contains the \`RelationalItemRelation\` and cursor to aid in pagination.
-  """
-  edges: [RelationalItemRelationEdge]!
-
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-
-  """
-  The count of *all* \`RelationalItemRelation\` you could get from the connection.
-  """
-  totalCount: Int!
-}
-
-type RelationalItemRelation {
-  rowId: Int!
-  parentId: Int!
-  childId: Int!
-
-  """
-  Reads a single \`RelationalItem\` that is related to this \`RelationalItemRelation\`.
-  """
-  relationalItemByChildId: RelationalItem
-
-  """
-  Reads a single \`RelationalItem\` that is related to this \`RelationalItemRelation\`.
-  """
-  relationalItemByParentId: RelationalItem
-}
-
-"""A \`RelationalItemRelation\` edge in the connection."""
-type RelationalItemRelationEdge {
-  """A cursor for use in pagination."""
-  cursor: Cursor
-
-  """The \`RelationalItemRelation\` at the end of the edge."""
-  node: RelationalItemRelation
-}
-
-"""A connection to a list of \`RelationalItemRelationCompositePk\` values."""
-type RelationalItemRelationCompositePkConnection {
-  """A list of \`RelationalItemRelationCompositePk\` objects."""
-  nodes: [RelationalItemRelationCompositePk]!
-
-  """
-  A list of edges which contains the \`RelationalItemRelationCompositePk\` and cursor to aid in pagination.
-  """
-  edges: [RelationalItemRelationCompositePkEdge]!
-
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-
-  """
-  The count of *all* \`RelationalItemRelationCompositePk\` you could get from the connection.
-  """
-  totalCount: Int!
-}
-
-type RelationalItemRelationCompositePk {
-  parentId: Int!
-  childId: Int!
-
-  """
-  Reads a single \`RelationalItem\` that is related to this \`RelationalItemRelationCompositePk\`.
-  """
-  relationalItemByChildId: RelationalItem
-
-  """
-  Reads a single \`RelationalItem\` that is related to this \`RelationalItemRelationCompositePk\`.
-  """
-  relationalItemByParentId: RelationalItem
-}
-
-"""A \`RelationalItemRelationCompositePk\` edge in the connection."""
-type RelationalItemRelationCompositePkEdge {
-  """A cursor for use in pagination."""
-  cursor: Cursor
-
-  """The \`RelationalItemRelationCompositePk\` at the end of the edge."""
-  node: RelationalItemRelationCompositePk
-}
-
-"""A \`RelationalItem\` edge in the connection."""
-type RelationalItemEdge {
-  """A cursor for use in pagination."""
-  cursor: Cursor
-
-  """The \`RelationalItem\` at the end of the edge."""
-  node: RelationalItem
 }
 
 """
@@ -7632,6 +7632,153 @@ enum RelationalItemOrderBy {
   ARCHIVED_AT_DESC
 }
 
+"""A connection to a list of \`RelationalItemRelation\` values."""
+type RelationalItemRelationConnection {
+  """A list of \`RelationalItemRelation\` objects."""
+  nodes: [RelationalItemRelation]!
+
+  """
+  A list of edges which contains the \`RelationalItemRelation\` and cursor to aid in pagination.
+  """
+  edges: [RelationalItemRelationEdge]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* \`RelationalItemRelation\` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+type RelationalItemRelation {
+  rowId: Int!
+  parentId: Int!
+  childId: Int!
+
+  """
+  Reads a single \`RelationalItem\` that is related to this \`RelationalItemRelation\`.
+  """
+  relationalItemByChildId: RelationalItem
+
+  """
+  Reads a single \`RelationalItem\` that is related to this \`RelationalItemRelation\`.
+  """
+  relationalItemByParentId: RelationalItem
+}
+
+"""A \`RelationalItemRelation\` edge in the connection."""
+type RelationalItemRelationEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The \`RelationalItemRelation\` at the end of the edge."""
+  node: RelationalItemRelation
+}
+
+"""
+A condition to be used against \`RelationalItemRelation\` object types. All fields
+are tested for equality and combined with a logical ‘and.’
+"""
+input RelationalItemRelationCondition {
+  """Checks for equality with the object’s \`rowId\` field."""
+  rowId: Int
+
+  """Checks for equality with the object’s \`parentId\` field."""
+  parentId: Int
+
+  """Checks for equality with the object’s \`childId\` field."""
+  childId: Int
+}
+
+"""Methods to use when ordering \`RelationalItemRelation\`."""
+enum RelationalItemRelationOrderBy {
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  ROW_ID_ASC
+  ROW_ID_DESC
+  PARENT_ID_ASC
+  PARENT_ID_DESC
+  CHILD_ID_ASC
+  CHILD_ID_DESC
+}
+
+"""A connection to a list of \`RelationalItemRelationCompositePk\` values."""
+type RelationalItemRelationCompositePkConnection {
+  """A list of \`RelationalItemRelationCompositePk\` objects."""
+  nodes: [RelationalItemRelationCompositePk]!
+
+  """
+  A list of edges which contains the \`RelationalItemRelationCompositePk\` and cursor to aid in pagination.
+  """
+  edges: [RelationalItemRelationCompositePkEdge]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* \`RelationalItemRelationCompositePk\` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+type RelationalItemRelationCompositePk {
+  parentId: Int!
+  childId: Int!
+
+  """
+  Reads a single \`RelationalItem\` that is related to this \`RelationalItemRelationCompositePk\`.
+  """
+  relationalItemByChildId: RelationalItem
+
+  """
+  Reads a single \`RelationalItem\` that is related to this \`RelationalItemRelationCompositePk\`.
+  """
+  relationalItemByParentId: RelationalItem
+}
+
+"""A \`RelationalItemRelationCompositePk\` edge in the connection."""
+type RelationalItemRelationCompositePkEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The \`RelationalItemRelationCompositePk\` at the end of the edge."""
+  node: RelationalItemRelationCompositePk
+}
+
+"""
+A condition to be used against \`RelationalItemRelationCompositePk\` object types.
+All fields are tested for equality and combined with a logical ‘and.’
+"""
+input RelationalItemRelationCompositePkCondition {
+  """Checks for equality with the object’s \`parentId\` field."""
+  parentId: Int
+
+  """Checks for equality with the object’s \`childId\` field."""
+  childId: Int
+}
+
+"""Methods to use when ordering \`RelationalItemRelationCompositePk\`."""
+enum RelationalItemRelationCompositePkOrderBy {
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PARENT_ID_ASC
+  PARENT_ID_DESC
+  CHILD_ID_ASC
+  CHILD_ID_DESC
+}
+
+"""A \`RelationalItem\` edge in the connection."""
+type RelationalItemEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The \`RelationalItem\` at the end of the edge."""
+  node: RelationalItem
+}
+
 """A connection to a list of \`SingleTableItemRelation\` values."""
 type SingleTableItemRelationConnection {
   """A list of \`SingleTableItemRelation\` objects."""
@@ -7674,6 +7821,34 @@ type SingleTableItemRelationEdge {
 
   """The \`SingleTableItemRelation\` at the end of the edge."""
   node: SingleTableItemRelation
+}
+
+"""
+A condition to be used against \`SingleTableItemRelation\` object types. All
+fields are tested for equality and combined with a logical ‘and.’
+"""
+input SingleTableItemRelationCondition {
+  """Checks for equality with the object’s \`rowId\` field."""
+  rowId: Int
+
+  """Checks for equality with the object’s \`parentId\` field."""
+  parentId: Int
+
+  """Checks for equality with the object’s \`childId\` field."""
+  childId: Int
+}
+
+"""Methods to use when ordering \`SingleTableItemRelation\`."""
+enum SingleTableItemRelationOrderBy {
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  ROW_ID_ASC
+  ROW_ID_DESC
+  PARENT_ID_ASC
+  PARENT_ID_DESC
+  CHILD_ID_ASC
+  CHILD_ID_DESC
 }
 
 """A connection to a list of \`SingleTableItemRelationCompositePk\` values."""
@@ -7719,6 +7894,29 @@ type SingleTableItemRelationCompositePkEdge {
   node: SingleTableItemRelationCompositePk
 }
 
+"""
+A condition to be used against \`SingleTableItemRelationCompositePk\` object
+types. All fields are tested for equality and combined with a logical ‘and.’
+"""
+input SingleTableItemRelationCompositePkCondition {
+  """Checks for equality with the object’s \`parentId\` field."""
+  parentId: Int
+
+  """Checks for equality with the object’s \`childId\` field."""
+  childId: Int
+}
+
+"""Methods to use when ordering \`SingleTableItemRelationCompositePk\`."""
+enum SingleTableItemRelationCompositePkOrderBy {
+  NATURAL
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PARENT_ID_ASC
+  PARENT_ID_DESC
+  CHILD_ID_ASC
+  CHILD_ID_DESC
+}
+
 """A connection to a list of \`SingleTableTopic\` values."""
 type SingleTableTopicConnection {
   """A list of \`SingleTableTopic\` objects."""
@@ -7745,57 +7943,6 @@ type SingleTableTopicEdge {
 
   """The \`SingleTableTopic\` at the end of the edge."""
   node: SingleTableTopic
-}
-
-"""
-A condition to be used against \`SingleTableItemRelation\` object types. All
-fields are tested for equality and combined with a logical ‘and.’
-"""
-input SingleTableItemRelationCondition {
-  """Checks for equality with the object’s \`rowId\` field."""
-  rowId: Int
-
-  """Checks for equality with the object’s \`parentId\` field."""
-  parentId: Int
-
-  """Checks for equality with the object’s \`childId\` field."""
-  childId: Int
-}
-
-"""Methods to use when ordering \`SingleTableItemRelation\`."""
-enum SingleTableItemRelationOrderBy {
-  NATURAL
-  PRIMARY_KEY_ASC
-  PRIMARY_KEY_DESC
-  ROW_ID_ASC
-  ROW_ID_DESC
-  PARENT_ID_ASC
-  PARENT_ID_DESC
-  CHILD_ID_ASC
-  CHILD_ID_DESC
-}
-
-"""
-A condition to be used against \`SingleTableItemRelationCompositePk\` object
-types. All fields are tested for equality and combined with a logical ‘and.’
-"""
-input SingleTableItemRelationCompositePkCondition {
-  """Checks for equality with the object’s \`parentId\` field."""
-  parentId: Int
-
-  """Checks for equality with the object’s \`childId\` field."""
-  childId: Int
-}
-
-"""Methods to use when ordering \`SingleTableItemRelationCompositePk\`."""
-enum SingleTableItemRelationCompositePkOrderBy {
-  NATURAL
-  PRIMARY_KEY_ASC
-  PRIMARY_KEY_DESC
-  PARENT_ID_ASC
-  PARENT_ID_DESC
-  CHILD_ID_ASC
-  CHILD_ID_DESC
 }
 
 type SingleTablePost implements SingleTableItem {
@@ -8841,57 +8988,6 @@ type RelationalTopic implements RelationalItem {
     """The method to use when ordering \`RelationalItemRelationCompositePk\`."""
     orderBy: [RelationalItemRelationCompositePkOrderBy!] = [PRIMARY_KEY_ASC]
   ): RelationalItemRelationCompositePkConnection!
-}
-
-"""
-A condition to be used against \`RelationalItemRelation\` object types. All fields
-are tested for equality and combined with a logical ‘and.’
-"""
-input RelationalItemRelationCondition {
-  """Checks for equality with the object’s \`rowId\` field."""
-  rowId: Int
-
-  """Checks for equality with the object’s \`parentId\` field."""
-  parentId: Int
-
-  """Checks for equality with the object’s \`childId\` field."""
-  childId: Int
-}
-
-"""Methods to use when ordering \`RelationalItemRelation\`."""
-enum RelationalItemRelationOrderBy {
-  NATURAL
-  PRIMARY_KEY_ASC
-  PRIMARY_KEY_DESC
-  ROW_ID_ASC
-  ROW_ID_DESC
-  PARENT_ID_ASC
-  PARENT_ID_DESC
-  CHILD_ID_ASC
-  CHILD_ID_DESC
-}
-
-"""
-A condition to be used against \`RelationalItemRelationCompositePk\` object types.
-All fields are tested for equality and combined with a logical ‘and.’
-"""
-input RelationalItemRelationCompositePkCondition {
-  """Checks for equality with the object’s \`parentId\` field."""
-  parentId: Int
-
-  """Checks for equality with the object’s \`childId\` field."""
-  childId: Int
-}
-
-"""Methods to use when ordering \`RelationalItemRelationCompositePk\`."""
-enum RelationalItemRelationCompositePkOrderBy {
-  NATURAL
-  PRIMARY_KEY_ASC
-  PRIMARY_KEY_DESC
-  PARENT_ID_ASC
-  PARENT_ID_DESC
-  CHILD_ID_ASC
-  CHILD_ID_DESC
 }
 
 type RelationalPost implements RelationalItem {
@@ -20401,7 +20497,7 @@ export const inputObjects = {
   },
   RelationalItemRelationCompositePkCondition: {
     plans: {
-      childId: SingleTableItemRelationCondition_childIdApply,
+      childId: RelationalItemRelationCondition_childIdApply,
       parentId: SingleTableItemCondition_parentIdApply
     }
   },
@@ -20421,7 +20517,7 @@ export const inputObjects = {
   },
   RelationalItemRelationCondition: {
     plans: {
-      childId: SingleTableItemRelationCondition_childIdApply,
+      childId: RelationalItemRelationCondition_childIdApply,
       parentId: SingleTableItemCondition_parentIdApply,
       rowId: LogEntryCondition_rowIdApply
     }
@@ -20610,7 +20706,7 @@ export const inputObjects = {
   },
   SingleTableItemRelationCompositePkCondition: {
     plans: {
-      childId: SingleTableItemRelationCondition_childIdApply,
+      childId: RelationalItemRelationCondition_childIdApply,
       parentId: SingleTableItemCondition_parentIdApply
     }
   },
@@ -20630,7 +20726,7 @@ export const inputObjects = {
   },
   SingleTableItemRelationCondition: {
     plans: {
-      childId: SingleTableItemRelationCondition_childIdApply,
+      childId: RelationalItemRelationCondition_childIdApply,
       parentId: SingleTableItemCondition_parentIdApply,
       rowId: LogEntryCondition_rowIdApply
     }
@@ -22913,8 +23009,8 @@ export const enums = {
   },
   RelationalItemRelationCompositePkOrderBy: {
     values: {
-      CHILD_ID_ASC: SingleTableItemRelationOrderBy_CHILD_ID_ASCApply,
-      CHILD_ID_DESC: SingleTableItemRelationOrderBy_CHILD_ID_DESCApply,
+      CHILD_ID_ASC: RelationalItemRelationOrderBy_CHILD_ID_ASCApply,
+      CHILD_ID_DESC: RelationalItemRelationOrderBy_CHILD_ID_DESCApply,
       PARENT_ID_ASC: SingleTableItemOrderBy_PARENT_ID_ASCApply,
       PARENT_ID_DESC: SingleTableItemOrderBy_PARENT_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
@@ -22939,8 +23035,8 @@ export const enums = {
   },
   RelationalItemRelationOrderBy: {
     values: {
-      CHILD_ID_ASC: SingleTableItemRelationOrderBy_CHILD_ID_ASCApply,
-      CHILD_ID_DESC: SingleTableItemRelationOrderBy_CHILD_ID_DESCApply,
+      CHILD_ID_ASC: RelationalItemRelationOrderBy_CHILD_ID_ASCApply,
+      CHILD_ID_DESC: RelationalItemRelationOrderBy_CHILD_ID_DESCApply,
       PARENT_ID_ASC: SingleTableItemOrderBy_PARENT_ID_ASCApply,
       PARENT_ID_DESC: SingleTableItemOrderBy_PARENT_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
@@ -23221,8 +23317,8 @@ export const enums = {
   },
   SingleTableItemRelationCompositePkOrderBy: {
     values: {
-      CHILD_ID_ASC: SingleTableItemRelationOrderBy_CHILD_ID_ASCApply,
-      CHILD_ID_DESC: SingleTableItemRelationOrderBy_CHILD_ID_DESCApply,
+      CHILD_ID_ASC: RelationalItemRelationOrderBy_CHILD_ID_ASCApply,
+      CHILD_ID_DESC: RelationalItemRelationOrderBy_CHILD_ID_DESCApply,
       PARENT_ID_ASC: SingleTableItemOrderBy_PARENT_ID_ASCApply,
       PARENT_ID_DESC: SingleTableItemOrderBy_PARENT_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {
@@ -23247,8 +23343,8 @@ export const enums = {
   },
   SingleTableItemRelationOrderBy: {
     values: {
-      CHILD_ID_ASC: SingleTableItemRelationOrderBy_CHILD_ID_ASCApply,
-      CHILD_ID_DESC: SingleTableItemRelationOrderBy_CHILD_ID_DESCApply,
+      CHILD_ID_ASC: RelationalItemRelationOrderBy_CHILD_ID_ASCApply,
+      CHILD_ID_DESC: RelationalItemRelationOrderBy_CHILD_ID_DESCApply,
       PARENT_ID_ASC: SingleTableItemOrderBy_PARENT_ID_ASCApply,
       PARENT_ID_DESC: SingleTableItemOrderBy_PARENT_ID_DESCApply,
       PRIMARY_KEY_ASC(queryBuilder) {

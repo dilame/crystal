@@ -22,6 +22,7 @@ export const PgConnectionArgOrderByDefaultValuePlugin: GraphileConfig.Plugin = {
   schema: {
     hooks: {
       GraphQLObjectType_fields_field_args_arg: commonFn,
+      GraphQLInterfaceType_fields_field_args_arg: commonFn,
     },
   },
 };
@@ -29,7 +30,9 @@ export const PgConnectionArgOrderByDefaultValuePlugin: GraphileConfig.Plugin = {
 function commonFn(
   arg: GrafastArgumentConfig,
   build: GraphileBuild.Build,
-  context: GraphileBuild.ContextObjectFieldsFieldArgsArg,
+  context:
+    | GraphileBuild.ContextObjectFieldsFieldArgsArg
+    | GraphileBuild.ContextInterfaceFieldsFieldArgsArg,
 ) {
   const { extend, getTypeByName, inflection } = build;
   const {
