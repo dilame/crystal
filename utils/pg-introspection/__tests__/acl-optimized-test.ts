@@ -199,4 +199,17 @@ describe("resolvePermissions", () => {
     assert.strictEqual(perms.insert, true);
     assert.strictEqual(perms.delete, true);
   });
+
+  it("does not grant a superuser's permissions to members of its role", () => {
+    const alice = makeRole("1", "alice");
+    const superuser = makeRole("2", "super", { rolsuper: true });
+    const introspection = fakeIntrospection(
+      [alice, superuser],
+      [{ member: "1", roleid: "2" }],
+    );
+    const acls = [parseAcl("super=r/postgres")];
+    const perms = resolvePermissions(introspection, acls, alice);
+    assert.strictEqual(perms.select, true);
+    assert.strictEqual(perms.insert, false);
+  });
 });
