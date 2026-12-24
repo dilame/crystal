@@ -6,6 +6,7 @@ import { $$cacheByOperation, $$timeout, $$ts } from "./constants.ts";
 import type { Constraint } from "./constraints.ts";
 import { matchesConstraints } from "./constraints.ts";
 import { isDev, noop } from "./dev.ts";
+import { planningErrorOrFallback } from "./error.ts";
 import { OperationPlan, SafeError } from "./index.ts";
 import type {
   BaseGraphQLRootValue,
@@ -83,19 +84,21 @@ function isOperationPlanResultCompatible<
   errorBehavior: ErrorBehavior,
 ): boolean {
   if (operationPlanResult.errorBehavior !== errorBehavior) return false;
-  const {
-    variableValuesConstraints,
-    contextConstraints,
-    rootValueConstraints,
-  } = operationPlanResult;
-  if (!matchesConstraints(variableValuesConstraints, variableValues)) {
-    return false;
-  }
-  if (!matchesConstraints(contextConstraints, context)) {
-    return false;
-  }
-  if (!matchesConstraints(rootValueConstraints, rootValue)) {
-    return false;
+  if (operationPlanResult.operationPlan?.hasNoConstraints !== true) {
+    const {
+      variableValuesConstraints,
+      contextConstraints,
+      rootValueConstraints,
+    } = operationPlanResult;
+    if (!matchesConstraints(variableValuesConstraints, variableValues)) {
+      return false;
+    }
+    if (!matchesConstraints(contextConstraints, context)) {
+      return false;
+    }
+    if (!matchesConstraints(rootValueConstraints, rootValue)) {
+      return false;
+    }
   }
   return true;
 }
@@ -223,7 +226,7 @@ export function establishOperationPlan<
       options,
     );
   } catch (e) {
-    error = e;
+    error = planningErrorOrFallback(e);
   }
 
   // Store it to the cache

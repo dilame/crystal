@@ -6,6 +6,7 @@ import { inspect } from "node:util";
 import { gatherConfig } from "graphile-build";
 import type {} from "graphile-build-pg";
 import type {
+  IntrospectionPolicy,
   PgAttribute,
   PgClass,
   PgConstraint,
@@ -16,7 +17,11 @@ import type {
 import type {} from "graphile-config";
 import JSON5 from "json5";
 
-import { parseIdentifierParts } from "./parseIdentifierParts.ts";
+import type { ScopedGatherPgIntrospection } from "./interfaces.ts";
+import {
+  type IdentifierPart,
+  parseIdentifierParts,
+} from "./parseIdentifierParts.ts";
 
 type PromiseOrDirect<T> = Promise<T> | T;
 type ThunkOrDirect<T> = (() => T) | T;
@@ -54,12 +59,145 @@ type PgSmartTagRules = {
 // Form a union of the options
 export type PgSmartTagRule<
   TKind extends PgSmartTagSupportedKinds = PgSmartTagSupportedKinds,
-> = PgSmartTagRules[keyof PgSmartTagRules] & { kind: TKind };
+> = PgSmartTagRules[TKind];
+
+type SmartTagClassMatches<TIntrospection> = {
+  [TServiceName in keyof TIntrospection &
+    string]: TIntrospection[TServiceName] extends {
+    schemas: infer TSchemas;
+  }
+    ? {
+        [TSchemaName in keyof TSchemas &
+          string]: TSchemas[TSchemaName] extends {
+          classes: infer TClasses;
+        }
+          ? {
+              [TClassName in keyof TClasses & string]:
+                | IdentifierPart<TClassName>
+                | `${IdentifierPart<TSchemaName>}.${IdentifierPart<TClassName>}`;
+            }[keyof TClasses & string]
+          : never;
+      }[keyof TSchemas & string]
+    : never;
+}[keyof TIntrospection & string];
+
+type SmartTagAttributeOrConstraintMatches<
+  TIntrospection,
+  TKey extends "attributes" | "constraints",
+> = {
+  [TServiceName in keyof TIntrospection &
+    string]: TIntrospection[TServiceName] extends {
+    schemas: infer TSchemas;
+  }
+    ? {
+        [TSchemaName in keyof TSchemas &
+          string]: TSchemas[TSchemaName] extends {
+          classes: infer TClasses;
+        }
+          ? {
+              [TClassName in keyof TClasses &
+                string]: TClasses[TClassName] extends Record<
+                TKey,
+                infer TEntries
+              >
+                ? {
+                    [TEntryName in keyof TEntries & string]:
+                      | IdentifierPart<TEntryName>
+                      | `${IdentifierPart<TClassName>}.${IdentifierPart<TEntryName>}`
+                      | `${IdentifierPart<TSchemaName>}.${IdentifierPart<TClassName>}.${IdentifierPart<TEntryName>}`;
+                  }[keyof TEntries & string]
+                : never;
+            }[keyof TClasses & string]
+          : never;
+      }[keyof TSchemas & string]
+    : never;
+}[keyof TIntrospection & string];
+
+type SmartTagSchemaEntryMatches<
+  TIntrospection,
+  TKey extends "functions" | "types",
+> = {
+  [TServiceName in keyof TIntrospection &
+    string]: TIntrospection[TServiceName] extends {
+    schemas: infer TSchemas;
+  }
+    ? {
+        [TSchemaName in keyof TSchemas &
+          string]: TSchemas[TSchemaName] extends Record<TKey, infer TEntries>
+          ? {
+              [TEntryName in keyof TEntries & string]:
+                | IdentifierPart<TEntryName>
+                | `${IdentifierPart<TSchemaName>}.${IdentifierPart<TEntryName>}`;
+            }[keyof TEntries & string]
+          : never;
+      }[keyof TSchemas & string]
+    : never;
+}[keyof TIntrospection & string];
+
+type SmartTagNamespaceMatches<TIntrospection> = {
+  [TServiceName in keyof TIntrospection &
+    string]: TIntrospection[TServiceName] extends {
+    schemas: infer TSchemas;
+  }
+    ? IdentifierPart<keyof TSchemas & string>
+    : never;
+}[keyof TIntrospection & string];
+
+type GeneratedSmartTagMatches<
+  TScope extends keyof GraphileBuild.PluginScopes,
+  TKind extends PgSmartTagSupportedKinds,
+> = [ScopedGatherPgIntrospection<TScope>] extends [never]
+  ? string
+  : TKind extends "class"
+    ? SmartTagClassMatches<ScopedGatherPgIntrospection<TScope>>
+    : TKind extends "attribute"
+      ? SmartTagAttributeOrConstraintMatches<
+          ScopedGatherPgIntrospection<TScope>,
+          "attributes"
+        >
+      : TKind extends "constraint"
+        ? SmartTagAttributeOrConstraintMatches<
+            ScopedGatherPgIntrospection<TScope>,
+            "constraints"
+          >
+        : TKind extends "procedure"
+          ? SmartTagSchemaEntryMatches<
+              ScopedGatherPgIntrospection<TScope>,
+              "functions"
+            >
+          : TKind extends "type"
+            ? SmartTagSchemaEntryMatches<
+                ScopedGatherPgIntrospection<TScope>,
+                "types"
+              >
+            : SmartTagNamespaceMatches<ScopedGatherPgIntrospection<TScope>>;
+
+type PgSmartTagRuleWithMatches<
+  TKind extends PgSmartTagSupportedKinds,
+  TMatches extends string,
+> = Omit<PgSmartTagRule<TKind>, "match"> & {
+  match: TMatches | PgSmartTagFilterFunction<PgEntityByKind[TKind]>;
+};
+
+export type ScopedPgSmartTagRule<
+  TScope extends keyof GraphileBuild.PluginScopes = "default",
+> = {
+  [TKind in PgSmartTagSupportedKinds]: PgSmartTagRuleWithMatches<
+    TKind,
+    GeneratedSmartTagMatches<TScope, TKind>
+  >;
+}[PgSmartTagSupportedKinds];
 
 interface CompiledPgSmartTagRule<TKind extends PgSmartTagSupportedKinds> {
   serviceName?: string;
   kind: TKind;
   match: PgSmartTagFilterFunction<PgEntityByKind[TKind]>;
+  /**
+   * The parts of a string `match`, padded with leading `undefined`s to the
+   * kind's length (or empty, matching everything), or `null` for a `match`
+   * function; usable before introspection completes.
+   */
+  parts: ReadonlyArray<string | undefined> | null;
   tags?: PgSmartTagTags;
   description?: string;
 }
@@ -90,9 +228,11 @@ function compileRule<TKind extends PgSmartTagSupportedKinds>(
   }
 
   let match: PgSmartTagFilterFunction<any>;
+  let parts: ReadonlyArray<string | undefined> | null;
   if (typeof incomingMatch === "function") {
     // User supplied a match function; use that:
     match = incomingMatch;
+    parts = null;
   } else if (typeof incomingMatch === "string") {
     const rawParts = Object.freeze(parseIdentifierParts(incomingMatch));
     const length = rawParts.length;
@@ -114,11 +254,12 @@ function compileRule<TKind extends PgSmartTagSupportedKinds>(
       return result;
     }
     if (length === 0) {
+      parts = [];
       match = () => true;
     } else {
       switch (rule.kind) {
         case "class": {
-          const [schemaName, tableName] = digest(2);
+          const [schemaName, tableName] = (parts = digest(2));
           match = (rel: PgClass) => {
             if (rel.relname !== tableName) return false;
             if (schemaName === undefined) return true;
@@ -129,7 +270,7 @@ function compileRule<TKind extends PgSmartTagSupportedKinds>(
           break;
         }
         case "attribute": {
-          const [schemaName, tableName, colName] = digest(3);
+          const [schemaName, tableName, colName] = (parts = digest(3));
           match = (attr: PgAttribute) => {
             if (attr.attname !== colName) return false;
             if (tableName === undefined) return true;
@@ -144,7 +285,7 @@ function compileRule<TKind extends PgSmartTagSupportedKinds>(
           break;
         }
         case "constraint": {
-          const [schemaName, tableName, conName] = digest(3);
+          const [schemaName, tableName, conName] = (parts = digest(3));
           match = (con: PgConstraint) => {
             if (con.conname !== conName) return false;
             if (tableName === undefined) return true;
@@ -159,7 +300,7 @@ function compileRule<TKind extends PgSmartTagSupportedKinds>(
           break;
         }
         case "procedure": {
-          const [schemaName, procName] = digest(2);
+          const [schemaName, procName] = (parts = digest(2));
           match = (proc: PgProc) => {
             if (proc.proname !== procName) return false;
             if (schemaName === undefined) return true;
@@ -170,7 +311,7 @@ function compileRule<TKind extends PgSmartTagSupportedKinds>(
           break;
         }
         case "type": {
-          const [schemaName, typeName] = digest(2);
+          const [schemaName, typeName] = (parts = digest(2));
           match = (type: PgType) => {
             if (type.typname !== typeName) return false;
             if (schemaName === undefined) return true;
@@ -181,7 +322,7 @@ function compileRule<TKind extends PgSmartTagSupportedKinds>(
           break;
         }
         case "namespace": {
-          const [schemaName] = digest(1);
+          const [schemaName] = (parts = digest(1));
           match = (nsp: PgNamespace) => nsp.nspname === schemaName;
           break;
         }
@@ -199,6 +340,7 @@ function compileRule<TKind extends PgSmartTagSupportedKinds>(
   return {
     kind,
     match,
+    parts,
     ...rest,
   };
 }
@@ -214,13 +356,18 @@ function rulesFrom(
   return [rawRules.map(compileRule), rawRules];
 }
 
-export type UpdatePgSmartTagRulesCallback = (
-  ruleOrRules: PgSmartTagRule | PgSmartTagRule[] | null,
+export type UpdatePgSmartTagRulesCallback<
+  TScope extends keyof GraphileBuild.PluginScopes = "default",
+> = (
+  ruleOrRules:
+    | ScopedPgSmartTagRule<TScope>
+    | ScopedPgSmartTagRule<TScope>[]
+    | null,
 ) => void;
 
-export type SubscribeToPgSmartTagUpdatesCallback = (
-  cb: UpdatePgSmartTagRulesCallback | null,
-) => PromiseOrDirect<void>;
+export type SubscribeToPgSmartTagUpdatesCallback<
+  TScope extends keyof GraphileBuild.PluginScopes = "default",
+> = (cb: UpdatePgSmartTagRulesCallback<TScope> | null) => PromiseOrDirect<void>;
 
 interface Cache {
   rulesPromise: PromiseOrDirect<PgSmartTagRule[]>;
@@ -244,17 +391,88 @@ async function resolveRules(
   return Array.isArray(resolved) ? resolved : resolved ? [resolved] : [];
 }
 
+const TAG_PREVIEW_POLICIES = [
+  ["class", "classes", "mergeTags"],
+  ["type", "types", "mergeTypeTags"],
+  ["constraint", "constraints", "mergeConstraintTags"],
+] as const;
+
+/**
+ * Merges the tags of name-matched rules into the tags multipass
+ * policies see. Rules matched by a function cannot be applied to raw rows, so
+ * they only take effect after introspection.
+ */
+function mergeTagsPolicy(
+  name: string,
+  entity: (typeof TAG_PREVIEW_POLICIES)[number][1],
+  rules: ReadonlyArray<{
+    schemaName: string | undefined;
+    tableName: string | undefined;
+    objectName: string | undefined;
+    tags: PgSmartTagTags;
+  }>,
+): IntrospectionPolicy<typeof entity> {
+  return {
+    name,
+    entity,
+    preview(row, details) {
+      const [objectName, namespaceId] =
+        "relname" in row
+          ? [row.relname, row.relnamespace]
+          : "typname" in row
+            ? [row.typname, row.typnamespace]
+            : [row.conname, row.connamespace];
+      const candidates = rules.filter(
+        (rule) =>
+          rule.objectName === undefined || rule.objectName === objectName,
+      );
+      if (candidates.length === 0) {
+        return;
+      }
+      const tagsAndDescription = details.getTagsAndDescription(entity, row);
+      const namespaces = details.peek("namespaces", { _id: namespaceId }, [
+        "_pgSmartTags",
+      ]);
+      const table =
+        "conrelid" in row &&
+        candidates.some((rule) => rule.tableName !== undefined)
+          ? details.peek("classes", { _id: row.conrelid }, [
+              "_pgSmartTags",
+            ])?.[0]
+          : undefined;
+      if (!tagsAndDescription || !namespaces) {
+        return;
+      }
+      const { tags } = tagsAndDescription;
+      for (const rule of candidates) {
+        if (
+          (rule.tableName === undefined || rule.tableName === table?.relname) &&
+          (rule.schemaName === undefined ||
+            rule.schemaName === namespaces[0]?.nspname)
+        ) {
+          Object.assign(tags, rule.tags);
+        }
+      }
+    },
+  };
+}
+
 let counter = 0;
-export function pgSmartTags(
+export function pgSmartTags<
+  TScope extends keyof GraphileBuild.PluginScopes = "default",
+>(
   initialRules: ThunkOrDirect<
-    PromiseOrDirect<PgSmartTagRule | PgSmartTagRule[] | null>
+    PromiseOrDirect<
+      ScopedPgSmartTagRule<TScope> | ScopedPgSmartTagRule<TScope>[] | null
+    >
   >,
-  subscribeToUpdatesCallback?: SubscribeToPgSmartTagUpdatesCallback | null,
+  subscribeToUpdatesCallback?: SubscribeToPgSmartTagUpdatesCallback<TScope> | null,
   details?: { name?: string; description?: string; version?: string },
 ): GraphileConfig.Plugin {
   const id = ++counter;
+  const name = details?.name ?? `PgSmartTagsPlugin_${id}`;
   return {
-    name: details?.name ?? `PgSmartTagsPlugin_${id}`,
+    name,
     description: details?.description,
     version: details?.version ?? "0.0.0",
     before: ["smart-tags"],
@@ -272,6 +490,40 @@ export function pgSmartTags(
         };
       },
       hooks: {
+        // Multipass introspection decides what to fetch partly from smart
+        // tags (e.g. `@foreignKey`, `@enum`), so apply these rules there too.
+        pgIntrospection_options(info, event) {
+          const { multipass } = event.options;
+          if (!multipass) {
+            return;
+          }
+          const [rules] = rulesFrom(info.state.rules);
+          for (const [kindName, entity, suffix] of TAG_PREVIEW_POLICIES) {
+            const discoveryRules = rules.flatMap(
+              ({ serviceName, kind, parts, tags }) => {
+                if (
+                  kind !== kindName ||
+                  parts == null ||
+                  tags == null ||
+                  (serviceName != null && serviceName !== event.serviceName)
+                ) {
+                  return [];
+                }
+                const [schemaName, tableName, objectName] =
+                  kind === "constraint"
+                    ? parts
+                    : [parts[0], undefined, parts[1]];
+                return [{ schemaName, tableName, objectName, tags }];
+              },
+            );
+            if (discoveryRules.length > 0) {
+              multipass.policies.push(
+                mergeTagsPolicy(`${name}_${suffix}`, entity, discoveryRules),
+              );
+            }
+          }
+        },
+
         // Run in the 'introspection' phase before anything uses the tags
         pgIntrospection_introspection(info, event) {
           const { introspection, serviceName } = event;
@@ -344,6 +596,11 @@ export function pgSmartTags(
                 promise.then(
                   () => {
                     info.cache.rulesPromise = promise;
+
+                    // Smart tags impact introspection discovery, so invalidate
+                    // introspection just before we kick off a new gather
+                    info.helpers.pgIntrospection.invalidateIntrospection();
+
                     callback();
                   },
                   (e) => {
@@ -393,33 +650,38 @@ export function pgSmartTags(
  * }
  * ```
  */
-export type JSONPgSmartTags = {
-  version: 1;
-  config: {
-    [kind in PgSmartTagSupportedKinds]?: {
-      [identifier: string]: {
-        tags?: PgSmartTagTags;
-        description?: string;
-        attribute?: {
-          [attributeName: string]: {
-            tags?: PgSmartTagTags;
-            description?: string;
-          };
-        };
-        constraint?: {
-          [constraintName: string]: {
-            tags?: PgSmartTagTags;
-            description?: string;
-          };
-        };
-      };
+type JSONPgSmartTagSpec = {
+  tags?: PgSmartTagTags;
+  description?: string;
+  attribute?: {
+    [attributeName: string]: {
+      tags?: PgSmartTagTags;
+      description?: string;
+    };
+  };
+  constraint?: {
+    [constraintName: string]: {
+      tags?: PgSmartTagTags;
+      description?: string;
     };
   };
 };
 
-export function pgSmartTagRulesFromJSON(
-  json: JSONPgSmartTags | null,
-): PgSmartTagRule[] {
+export type JSONPgSmartTags<
+  TScope extends keyof GraphileBuild.PluginScopes = "default",
+> = {
+  version: 1;
+  config: {
+    [TKind in PgSmartTagSupportedKinds]?: Partial<
+      Record<GeneratedSmartTagMatches<TScope, TKind>, JSONPgSmartTagSpec>
+    >;
+  };
+};
+
+/** @internal */
+export function pgSmartTagRulesFromJSON<
+  TScope extends keyof GraphileBuild.PluginScopes = "default",
+>(json: JSONPgSmartTags<TScope> | null): ScopedPgSmartTagRule<TScope>[] {
   if (!json) {
     return [];
   }
@@ -494,7 +756,9 @@ export function pgSmartTagRulesFromJSON(
     const specByIdentifier = specByIdentifierByKind[kind];
     if (specByIdentifier) {
       for (const identifier of Object.keys(specByIdentifier)) {
-        const spec = specByIdentifier[identifier];
+        const spec = (specByIdentifier as Record<string, JSONPgSmartTagSpec>)[
+          identifier
+        ];
         const { tags, description, attribute, constraint, ...rest } = spec;
         if (Object.keys(rest).length > 0) {
           console.warn(
@@ -521,26 +785,28 @@ export function pgSmartTagRulesFromJSON(
     }
   }
 
-  return rules;
+  return rules as ScopedPgSmartTagRule<TScope>[];
 }
 
-export type UpdateJSONPgSmartTagsCallback = (
-  json: JSONPgSmartTags | null,
-) => void;
+export type UpdateJSONPgSmartTagsCallback<
+  TScope extends keyof GraphileBuild.PluginScopes = "default",
+> = (json: JSONPgSmartTags<TScope> | null) => void;
 
-export type SubscribeToJSONPgSmartTagsUpdatesCallback = (
-  cb: UpdateJSONPgSmartTagsCallback | null,
-) => void | Promise<void>;
+export type SubscribeToJSONPgSmartTagsUpdatesCallback<
+  TScope extends keyof GraphileBuild.PluginScopes = "default",
+> = (cb: UpdateJSONPgSmartTagsCallback<TScope> | null) => void | Promise<void>;
 
-export function jsonPgSmartTags(
-  jsonOrThunk: ThunkOrDirect<PromiseOrDirect<JSONPgSmartTags | null>>,
-  subscribeToJSONUpdatesCallback?: SubscribeToJSONPgSmartTagsUpdatesCallback | null,
+export function jsonPgSmartTags<
+  TScope extends keyof GraphileBuild.PluginScopes = "default",
+>(
+  jsonOrThunk: ThunkOrDirect<PromiseOrDirect<JSONPgSmartTags<TScope> | null>>,
+  subscribeToJSONUpdatesCallback?: SubscribeToJSONPgSmartTagsUpdatesCallback<TScope> | null,
   details?: { name?: string; description?: string; version?: string },
 ): GraphileConfig.Plugin {
   // Get rules from JSON
 
   // Wrap listener callback with JSON conversion
-  const subscribeToUpdatesCallback: SubscribeToPgSmartTagUpdatesCallback | null =
+  const subscribeToUpdatesCallback: SubscribeToPgSmartTagUpdatesCallback<TScope> | null =
     subscribeToJSONUpdatesCallback
       ? (cb) => {
           if (!cb) {
@@ -548,7 +814,7 @@ export function jsonPgSmartTags(
           } else {
             return subscribeToJSONUpdatesCallback((json) => {
               try {
-                const rules = pgSmartTagRulesFromJSON(json);
+                const rules = pgSmartTagRulesFromJSON<TScope>(json);
                 return cb(rules);
               } catch (e) {
                 console.error(e);
@@ -558,22 +824,24 @@ export function jsonPgSmartTags(
         }
       : null;
 
-  return pgSmartTags(
+  return pgSmartTags<TScope>(
     async () => {
       const json = await (typeof jsonOrThunk === "function"
         ? jsonOrThunk()
         : jsonOrThunk);
-      return pgSmartTagRulesFromJSON(json);
+      return pgSmartTagRulesFromJSON<TScope>(json);
     },
     subscribeToUpdatesCallback,
     details,
   );
 }
 
-export const pgSmartTagsFromFile = (
+export function pgSmartTagsFromFile(
   tagsFile = process.cwd() + "/postgraphile.tags.json5",
   name?: keyof GraphileConfig.Plugins,
-): GraphileConfig.Plugin => {
+): GraphileConfig.Plugin {
+  // This function doesn't benefit from having a generic scope
+  type TScope = never;
   /*
    * We're wrapping the `smartTagsPlugin` defined below with a plugin wrapper
    * so that any errors from reading the smart tags file are thrown when the
@@ -586,10 +854,10 @@ export const pgSmartTagsFromFile = (
     );
   }
   let tagsListener: null | ((current: Stats, previous: Stats) => void) = null;
-  const plugin = jsonPgSmartTags(
+  const plugin = jsonPgSmartTags<TScope>(
     async () => {
       const contents = await readFile(tagsFile, "utf8");
-      return JSON5.parse(contents) as JSONPgSmartTags;
+      return JSON5.parse(contents) as JSONPgSmartTags<TScope>;
     },
     (updateJSON) => {
       if (tagsListener) {
@@ -626,7 +894,7 @@ export const pgSmartTagsFromFile = (
   );
 
   return plugin;
-};
+}
 
 export const TagsFilePlugin = pgSmartTagsFromFile(undefined, "TagsFilePlugin");
 

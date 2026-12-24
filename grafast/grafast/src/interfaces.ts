@@ -3,6 +3,7 @@ import type { Middleware } from "graphile-config";
 import type {
   ASTNode,
   ExecutionArgs,
+  FieldNode,
   FragmentDefinitionNode,
   GraphQLArgs,
   GraphQLArgument,
@@ -53,7 +54,6 @@ import type {
   __TrackedValueStep,
   __TrackedValueStepWithDollars,
   ConstantStep,
-  ObjectStep,
 } from "./steps/index.ts";
 
 export type { ExecutionEntryFlags };
@@ -66,16 +66,12 @@ export interface GrafastTimeouts {
   planning?: number;
 
   /**
-   * How many milliseconds should we allow for execution. We will only check
-   * this immediately before triggering the execution of an asynchronous step,
-   * and if it is exceeded it will only prevent the execution of asynchronous
-   * steps, not synchronous ones.
+   * The time budget for execution, in milliseconds. This is a best-effort
+   * limit. There is no guarantee that the deadline will be checked before
+   * every step, or that a synchronous step will run once the deadline passes.
    *
-   * IMPORTANT: since we only check this _before_ an asynchronous step
-   * executes, there's nothing to stop an asynchronous step from continuing to
-   * execute long after the timeout has expired - therefore it's the
-   * responsibility of each step to abort itself if it goes over the allocated
-   * time budget (which is detailed in `ExecutionExtra.stopTime`).
+   * Steps are responsible for stopping their own work when the budget runs
+   * out. Use `ExecutionExtra.stopTime` to check the deadline.
    */
   execution?: number;
 
@@ -195,13 +191,19 @@ export interface BaseGraphQLArguments {
   [key: string]: unknown;
 }
 
+type FieldArgsInputObjectChildValue<
+  TParent,
+  TKey extends keyof NonNullable<TParent>,
+> =
+  | NonNullable<TParent>[TKey]
+  | (Extract<TParent, null | undefined> extends never ? never : undefined);
+
 export type FieldArgs<TObj extends BaseGraphQLArguments = any> = {
   /** @deprecated Use bakedInput() step instead. */
   get?: never;
+  getRaw(): Step<TObj>;
   getRaw<TKey extends keyof TObj & string>(path: TKey): Step<TObj[TKey]>;
-  getRaw(
-    path?: ReadonlyArray<string | number>,
-  ): AnyInputStep | ObjectStep<{ [argName: string]: AnyInputStep }>;
+  getRaw(path: ReadonlyArray<string | number>): AnyInputStep;
   getBaked<TKey extends keyof TObj & string>(path: TKey): Step;
   getBaked(path: ReadonlyArray<string | number>): Step;
   typeAt(path: keyof TObj & string): GraphQLInputType;
@@ -234,10 +236,11 @@ export type FieldArgs<TObj extends BaseGraphQLArguments = any> = {
   [key in keyof TObj & string as `$${key}`]: Step<TObj[key]> &
     ([unknown] extends [TObj[key]]
       ? { [subkey in string as `$${subkey}`]: Step<any> }
-      : TObj[key] extends Record<string, any>
+      : NonNullable<TObj[key]> extends Record<string, any>
         ? {
-            [subkey in keyof TObj[key] & string as `$${subkey}`]: Step<
-              TObj[key][subkey]
+            [subkey in keyof NonNullable<TObj[key]> &
+              string as `$${subkey}`]: Step<
+              FieldArgsInputObjectChildValue<TObj[key], subkey>
             >;
           }
         : unknown);
@@ -288,6 +291,9 @@ export interface FieldInfo {
   fieldName: string;
   field: GraphQLField<any, any, any>;
   parentType: GraphQLObjectType;
+
+  /** @experimental */
+  fieldNodes: readonly FieldNode[];
 }
 
 /**
@@ -685,12 +691,12 @@ interface ExecutionValueBase<TData = any> {
   _getStateUnion(): ExecutionEntryFlags;
   /** @internal */
   _setResult(i: number, value: TData, flags: ExecutionEntryFlags): void;
-  /** @internal */
+  /** @internal Copies the entry and returns its flags. */
   _copyResult(
     targetIndex: number,
     source: ExecutionValue,
     sourceIndex: number,
-  ): void;
+  ): ExecutionEntryFlags;
 }
 export interface BatchExecutionValue<TData = any>
   extends ExecutionValueBase<TData> {
@@ -716,6 +722,59 @@ export interface UnaryExecutionValue<TData = any>
 export type IndexMap = <T>(callback: (i: number) => T) => ReadonlyArray<T>;
 export type IndexForEach = (callback: (i: number) => any) => void;
 
+/** Keyset comparisons use Map equality (`===` with `NaN` equal to itself). */
+export type BatchKeysetEquality = "strict" | "tuple" | "object";
+export type BatchCallback<
+  TOptions extends Record<string, unknown> | undefined,
+  TKeyset,
+  TResult,
+> = (
+  options: TOptions,
+  keysets: ReadonlyArray<TKeyset>,
+) => PromiseOrDirect<ReadonlyArray<TResult>>;
+
+type BatchOptionComparison<T> =
+  | "strict"
+  | "record"
+  | (unknown extends T
+      ? "tuple" | BatchOptionsMatch<Record<PropertyKey, unknown>>
+      : T extends readonly unknown[]
+        ? "tuple" | BatchOptionsMatch<T>
+        : T extends object
+          ? BatchOptionsMatch<T>
+          : never);
+
+/** How to compare the own properties of an options object. */
+export type BatchOptionsMatch<TOptions extends object> = {
+  readonly [TKey in keyof TOptions as TKey]?: BatchOptionComparison<
+    TOptions[TKey]
+  >;
+};
+
+/** A stable, named batch executor. Define once, outside step execution. */
+export interface BatchExecutor<
+  TOptions extends Record<string, unknown> | undefined,
+  TKeyset,
+  TResult,
+> {
+  readonly name: string;
+  readonly keysetEquality: BatchKeysetEquality;
+  readonly callback: BatchCallback<TOptions, TKeyset, TResult>;
+  /** Unspecified own properties are compared using strict equality. */
+  readonly optionsMatch?: BatchOptionsMatch<NonNullable<TOptions>>;
+}
+export type BatchFunction = <
+  TOptions extends Record<string, unknown> | undefined,
+  TKeyset,
+  TResult,
+>(
+  executor: BatchExecutor<TOptions, TKeyset, TResult>,
+  keysets: ReadonlyArray<TKeyset>,
+  ...options: undefined extends TOptions
+    ? [options?: NoInfer<TOptions>]
+    : [options: NoInfer<TOptions>]
+) => PromiseOrDirect<ReadonlyArray<ExecutionResultValue<TResult>>>;
+
 export interface ExecutionDetailsStream {
   // TODO: subscribe: boolean;
   initialCount: number;
@@ -739,6 +798,18 @@ export interface ExecutionDetails<
   indexMap: IndexMap;
   /** Helper; calls `callback` for each batchIndex in the batch; no return value */
   indexForEach: IndexForEach;
+
+  /**
+   * Batches equivalent keysets across steps in the same execution scope during
+   * the current runloop tick, caching results for the scope's lifetime.
+   * Mutation fields and subscription events each
+   * have separate scopes.
+   * Define executors outside step execution; pass all varying values in
+   * `options`.
+   *
+   * @experimental
+   */
+  batch: BatchFunction;
 
   /**
    * If this step is expected to return a stream (e.g. because it's a
@@ -831,13 +902,22 @@ export interface GrafastExecutionArgs extends ExecutionArgs {
 }
 
 /** @internal */
-export interface GrafastInternalExecutionArgs extends GrafastExecutionArgs {
-  [$$eventEmitter]?: ExecutionEventEmitter;
-  [$$extensions]?: {
-    explain: {
-      operations: any[];
-    };
-  };
+export interface GrafastInternalExecutionArgs
+  extends GrafastExecutionArgs,
+    GrafastOperationOptions {
+  middleware: Middleware<GraphileConfig.GrafastMiddleware> | null;
+  explain: boolean | string[] | undefined;
+  outputDataAsString: boolean | undefined;
+  timeouts: GrafastTimeouts | undefined;
+  maxPlanningDepth: number | undefined;
+  [$$eventEmitter]?: ExecutionEventEmitter | undefined;
+  [$$extensions]?:
+    | {
+        explain: {
+          operations: any[];
+        };
+      }
+    | undefined;
 }
 
 export interface ValidateSchemaEvent {
@@ -914,3 +994,5 @@ export type Thunk<T> = T | (() => T);
  * GraphQL error behavior, as per https://github.com/graphql/graphql-spec/pull/1163
  */
 export type ErrorBehavior = "PROPAGATE" | "NULL" | "HALT";
+
+export type RequireAllKeys<T> = { [P in keyof Required<T>]: T[P] | undefined };

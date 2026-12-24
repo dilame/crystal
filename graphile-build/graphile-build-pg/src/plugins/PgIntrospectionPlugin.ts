@@ -1,9 +1,13 @@
+import { setTimeout } from "node:timers/promises";
+
 import type { KeysOfType, PgExecutor, PgExecutorContext } from "@dataplan/pg";
 import type { PromiseOrDirect, Step } from "grafast";
 import type { GatherPluginContext } from "graphile-build";
 import { EXPORTABLE, gatherConfig } from "graphile-build";
 import type {
   Introspection,
+  IntrospectionDataForEntities,
+  IntrospectOptions,
   PgAttribute,
   PgAuthMembers,
   PgClass,
@@ -20,20 +24,99 @@ import type {
   PgRange,
   PgRoles,
   PgType,
+  RunQuery,
 } from "pg-introspection";
-import {
-  makeIntrospectionQuery,
-  parseIntrospectionResults,
-} from "pg-introspection";
+import { augmentIntrospectionData, introspectRaw } from "pg-introspection";
 
 import { version } from "../version.ts";
 import { watchFixtures } from "../watchFixtures.ts";
+import {
+  type MutableMultipassOptions,
+  postgraphileMultipass,
+  postgraphilePrune,
+} from "./PgIntrospectionPolicies.ts";
 
-const sleep = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
+declare global {
+  namespace GraphileBuild {
+    interface PgIntrospectionEntitySelection {
+      // If you add more pg-introspection entities e.g. via the
+      // pgIntrospection_options hook, expand this selection so the types know
+      // about it.
+      database: true;
+      namespaces: true;
+      classes: true;
+      attributes: true;
+      constraints: true;
+      procs: true;
+      roles: true;
+      auth_members: true;
+      types: true;
+      enums: true;
+      extensions: true;
+      indexes: true;
+      languages: true;
+      ranges: true;
+      depends: true;
+      descriptions: true;
+      inherits: true;
+      policies: true;
+      am: true;
+    }
+    type PgIntrospectionEntities =
+      keyof GraphileBuild.PgIntrospectionEntitySelection & string;
+  }
+}
+
+const DEFAULT_ENTITIES: readonly GraphileBuild.PgIntrospectionEntities[] =
+  Object.freeze([
+    "database",
+    "namespaces",
+    "classes",
+    "attributes",
+    "constraints",
+    "procs",
+    "roles",
+    "auth_members",
+    "types",
+    "enums",
+    "extensions",
+    "indexes",
+    "languages",
+    "ranges",
+    "depends",
+    "descriptions",
+    "inherits",
+    "policies",
+    "am",
+  ]);
+
+const abortableSleep = (ms: number, signal: AbortSignal, $$stop: symbol) =>
+  setTimeout(ms, undefined, { signal }).then(null, () => $$stop);
 
 /** Someone else created */
 const CLASH_CODES = ["23505", "42P06", "42P07", "42710"];
+
+/** Connection failed */
+const CONNECTION_CODES = [
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ETIMEDOUT",
+  "EHOSTUNREACH",
+  "ENOENT", // Unix sockets
+  "57P01", // admin_shutdown
+  "57P03", // cannot_connect_now
+];
+
+/** The database could not be reached; trying again later may succeed */
+const isConnectionError = (e: any): boolean => {
+  const code: unknown = e?.code;
+  return (
+    typeof code === "string" &&
+    (CONNECTION_CODES.includes(code) || code.startsWith("08")) // connection_exception
+  );
+};
 
 export type PgEntityWithId =
   | PgNamespace
@@ -52,11 +135,38 @@ declare global {
   namespace GraphileBuild {
     interface GatherOptions {
       /**
+       * Default: `false`
+       *
+       * Multipass introspection helps to minimize the amount of data fetched
+       * from the database for introspection, and in doing so reduces memory
+       * usage and schema build times. It starts by looking just at the
+       * resources in your chosen schemas (and only those you have access to)
+       * and then spiders out from there based on runtime
+       * discovery of dependencies.
+       *
+       * However, this optimization might omit things from your pgRegistry that
+       * you want for your plans but are not using in your generated schema (or
+       * maybe you're using a plugin it's not compatible with).
+       *
+       * We recommend setting this option to `true` to enable multipass introspection.
+       * By default, PostGraphile introspects the entire database in a single SQL query,
+       * which can increase memory usage and produce a larger `pgRegistry`.
+       *
+       * Multipass introspection produces a filtered view of the database. For
+       * example, a table's introspected constraints do not necessarily include
+       * every constraint in PostgreSQL.
+       */
+      pgMultipassIntrospection?: boolean;
+
+      /**
        * Should we attempt to install the watch fixtures into the database?
        *
        * Default: true
        */
       installWatchFixtures?: boolean;
+
+      /** The `maxClientQueues` option to be passed to PgExecutor */
+      pgExecutorMaxClientQueues?: number;
     }
   }
 
@@ -164,10 +274,20 @@ declare global {
           serviceName: string,
           extensionName: string,
         ): Promise<PgExtension | undefined>;
+        /**
+         * Discard cached introspection results so the next gather introspects
+         * again; call this before triggering a regather when configuration
+         * that affects multipass discovery changes.
+         */
+        invalidateIntrospection(): void;
       };
     }
 
     interface GatherHooks {
+      pgIntrospection_options(event: {
+        serviceName: string;
+        options: PgIntrospectOptions;
+      }): PromiseOrDirect<void>;
       pgIntrospection_introspection(event: {
         introspection: Introspection;
         serviceName: string;
@@ -236,13 +356,19 @@ declare global {
   }
 }
 
+interface PgIntrospectOptions
+  extends IntrospectOptions<GraphileBuild.PgIntrospectionEntities> {
+  multipass?: false | MutableMultipassOptions;
+}
+
 type RawIntrospectionResults = Array<{
   pgService: GraphileConfig.PgServiceConfiguration;
-  introspectionText: string;
+  options: PgIntrospectOptions;
+  introspectionData: IntrospectionDataForEntities<GraphileBuild.PgIntrospectionEntities>;
 }>;
 type IntrospectionResults = Array<{
   pgService: GraphileConfig.PgServiceConfiguration;
-  introspection: Introspection;
+  introspection: Introspection<GraphileBuild.PgIntrospectionEntities>;
 }>;
 
 interface Cache {
@@ -257,7 +383,7 @@ interface State {
   };
 }
 
-async function getDb(
+async function getIntrospection(
   info: GatherPluginContext<State, Cache>,
   serviceName: string,
 ) {
@@ -268,43 +394,19 @@ async function getDb(
   if (!relevant) {
     throw new Error(`Could not find database '${serviceName}'`);
   }
-  return relevant;
-}
-
-function makeGetEntity<
-  TKey extends KeysOfType<Introspection, Array<PgEntityWithId>>,
->(loc: TKey) {
-  return async (
-    info: GatherPluginContext<State, Cache>,
-    serviceName: string,
-    id: string,
-  ): Promise<Introspection[TKey][number] | undefined> => {
-    const relevant = await getDb(info, serviceName);
-    const list = relevant.introspection[loc];
-    if (!list) {
-      throw new Error(
-        `Could not find database '${serviceName}''s introspection results for '${loc}'`,
-      );
-    }
-    return (list as PgEntityWithId[]).find((entity: PgEntityWithId) =>
-      "_id" in entity
-        ? entity._id === id
-        : "indexrelid" in entity
-          ? entity.indexrelid
-          : false,
-    );
-  };
+  return relevant.introspection;
 }
 
 function makeGetEntities<
-  TKey extends KeysOfType<Introspection, Array<PgEntityWithId>>,
+  TKey extends KeysOfType<Introspection, Array<PgEntityWithId>> &
+    keyof Introspection,
 >(loc: TKey) {
   return async (
     info: GatherPluginContext<State, Cache>,
     serviceName: string,
   ): Promise<Introspection[TKey]> => {
-    const relevant = await getDb(info, serviceName);
-    const list = relevant.introspection[loc];
+    const introspection = await getIntrospection(info, serviceName);
+    const list = introspection[loc];
     if (!list) {
       throw new Error(
         `Could not find database '${serviceName}''s introspection results for '${loc}'`,
@@ -380,10 +482,27 @@ export const PgIntrospectionPlugin: GraphileConfig.Plugin = {
                 [constant, context, object, withPgClientKey],
                 "contextCallback",
               );
+        const maxClientQueues = info.options.pgExecutorMaxClientQueues;
+        const pgExecutorConfig =
+          maxClientQueues !== undefined
+            ? EXPORTABLE(
+                (contextCallback, maxClientQueues, serviceName) => ({
+                  name: serviceName,
+                  context: contextCallback,
+                  maxClientQueues,
+                }),
+                [contextCallback, maxClientQueues, serviceName],
+              )
+            : EXPORTABLE(
+                (contextCallback, serviceName) => ({
+                  name: serviceName,
+                  context: contextCallback,
+                }),
+                [contextCallback, serviceName],
+              );
         const executor = EXPORTABLE(
-          (PgExecutor, contextCallback, serviceName) =>
-            new PgExecutor({ name: serviceName, context: contextCallback }),
-          [PgExecutor, contextCallback, serviceName],
+          (PgExecutor, pgExecutorConfig) => new PgExecutor(pgExecutorConfig),
+          [PgExecutor, pgExecutorConfig],
           serviceName === "main" ? `executor` : `${serviceName}Executor`,
         );
 
@@ -391,24 +510,47 @@ export const PgIntrospectionPlugin: GraphileConfig.Plugin = {
         return executor;
       },
 
-      getNamespace: makeGetEntity("namespaces"),
+      async getNamespace(info, serviceName, id) {
+        const introspection = await getIntrospection(info, serviceName);
+        return introspection.getNamespace({ id });
+      },
       getClasses: makeGetEntities("classes"),
-      getClass: makeGetEntity("classes"),
-      getConstraint: makeGetEntity("constraints"),
-      getProc: makeGetEntity("procs"),
-      getRoles: makeGetEntity("roles"),
-      getType: makeGetEntity("types"),
-      getEnum: makeGetEntity("enums"),
-      getExtension: makeGetEntity("extensions"),
-      getIndex: makeGetEntity("indexes"),
-      getLanguage: makeGetEntity("languages"),
-
-      // ENHANCE: we need getters for these
-      // getAuthMembers: makeGetEntity("authMembers"),
-      // getRange: makeGetEntity("ranges"),
-      // getDepend: makeGetEntity("depends"),
-      // getDescription: makeGetEntity("descriptions"),
-      //
+      async getClass(info, serviceName, id) {
+        const introspection = await getIntrospection(info, serviceName);
+        return introspection.getClass({ id });
+      },
+      async getConstraint(info, serviceName, id) {
+        const introspection = await getIntrospection(info, serviceName);
+        return introspection.getConstraint({ id });
+      },
+      async getProc(info, serviceName, id) {
+        const introspection = await getIntrospection(info, serviceName);
+        return introspection.getProc({ id });
+      },
+      async getRoles(info, serviceName, id) {
+        const introspection = await getIntrospection(info, serviceName);
+        return introspection.getRoles({ id });
+      },
+      async getType(info, serviceName, id) {
+        const introspection = await getIntrospection(info, serviceName);
+        return introspection.getType({ id });
+      },
+      async getEnum(info, serviceName, id) {
+        const introspection = await getIntrospection(info, serviceName);
+        return introspection.getEnum({ id });
+      },
+      async getExtension(info, serviceName, id) {
+        const introspection = await getIntrospection(info, serviceName);
+        return introspection.getExtension({ id });
+      },
+      async getIndex(info, serviceName, id) {
+        const introspection = await getIntrospection(info, serviceName);
+        return introspection.getIndex({ id });
+      },
+      async getLanguage(info, serviceName, id) {
+        const introspection = await getIntrospection(info, serviceName);
+        return introspection.getLanguage({ id });
+      },
 
       async getAttribute(info, serviceName, classId, attributeNumber) {
         const pgClass = await info.helpers.pgIntrospection.getClass(
@@ -444,51 +586,38 @@ export const PgIntrospectionPlugin: GraphileConfig.Plugin = {
 
       async getInheritedForClass(info, serviceName, classId) {
         // const pgClass = await info.helpers.pgIntrospection.getClass(serviceName, classId);
-        const relevant = await getDb(info, serviceName);
-        const list = relevant.introspection.inherits;
+        const introspection = await getIntrospection(info, serviceName);
+        const list = introspection.inherits;
         // PERF: cache
         return list.filter((entity) => entity.inhrelid === classId);
       },
 
       async getInheritanceChildrenForClass(info, serviceName, classId) {
-        const relevant = await getDb(info, serviceName);
-        const list = relevant.introspection.inherits;
+        const introspection = await getIntrospection(info, serviceName);
+        const list = introspection.inherits;
         // PERF: cache
         return list.filter((entity) => entity.inhparent === classId);
       },
 
       async getNamespaceByName(info, serviceName, name) {
-        const relevant = await getDb(info, serviceName);
-        const list = relevant.introspection.namespaces;
-        return list.find((nsp) => nsp.nspname === name);
+        const introspection = await getIntrospection(info, serviceName);
+        return introspection.getNamespace({ name });
       },
 
       async getClassByName(info, serviceName, schemaName, tableName) {
-        const relevant = await getDb(info, serviceName);
-        const list = relevant.introspection.classes;
-        return list.find(
-          (rel) =>
-            rel.getNamespace()!.nspname === schemaName &&
-            rel.relname === tableName,
-        );
+        const introspection = await getIntrospection(info, serviceName);
+        const namespace = introspection.getNamespace({ name: schemaName });
+        return namespace?.getClass({ name: tableName });
       },
 
       async getTypeByName(info, serviceName, schemaName, typeName) {
-        const relevant = await getDb(info, serviceName);
-        const list = relevant.introspection.types;
-        return list.find(
-          (typ) =>
-            typ.getNamespace()!.nspname === schemaName &&
-            typ.typname === typeName,
-        );
+        const introspection = await getIntrospection(info, serviceName);
+        return introspection.getType({ schemaName, name: typeName });
       },
 
-      // ENHANCE: we should maybe use pg_type.typelem and look up by ID directy
-      // instead of having this function
       async getTypeByArray(info, serviceName, arrayId) {
-        const relevant = await getDb(info, serviceName);
-        const list = relevant.introspection.types;
-        return list.find((type) => type.typarray === arrayId);
+        const introspection = await getIntrospection(info, serviceName);
+        return introspection.getType({ arrayId });
       },
 
       async getEnumsForType(info, serviceName, typeId) {
@@ -508,10 +637,13 @@ export const PgIntrospectionPlugin: GraphileConfig.Plugin = {
       },
 
       async getExtensionByName(info, serviceName, extensionName) {
-        const relevant = await getDb(info, serviceName);
-        const list = relevant.introspection.extensions;
-        // PERF: cache
-        return list.find((entity) => entity.extname === extensionName);
+        const introspection = await getIntrospection(info, serviceName);
+        return introspection.getExtension({ name: extensionName });
+      },
+
+      invalidateIntrospection(info) {
+        info.cache.introspectionResultsPromise = null;
+        info.cache.dirty = true;
       },
 
       getIntrospection(info) {
@@ -539,11 +671,18 @@ export const PgIntrospectionPlugin: GraphileConfig.Plugin = {
             const rawIntrospections = await introspectionPromise;
 
             const introspections: IntrospectionResults = rawIntrospections.map(
-              ({ pgService, introspectionText }) => ({
-                pgService,
-                // IMPORTANT: parseIntrospectionResults must NOT be cached, because other plugins mutate it.
-                introspection: parseIntrospectionResults(introspectionText),
-              }),
+              ({ pgService, introspectionData, options }) => {
+                const clonedData = structuredClone(introspectionData);
+                // IMPORTANT: augmentation must NOT be cached, because other plugins mutate it.
+                const introspection = augmentIntrospectionData(
+                  options,
+                  clonedData,
+                );
+                return {
+                  pgService,
+                  introspection,
+                };
+              },
             );
 
             // Store the resolved state, so access during announcements doesn't cause the system to hang
@@ -660,42 +799,65 @@ export const PgIntrospectionPlugin: GraphileConfig.Plugin = {
           );
           continue;
         }
+        const $$stop = Symbol("stop");
+        const controller = new AbortController();
+        const signal = controller.signal;
+        unlistens.push(() => void controller.abort());
+
+        const regather = () => {
+          // Delete the introspection results
+          info.cache.introspectionResultsPromise = null;
+          // Deleting the introspection results is not sufficient since they might be replaced before gather runs again
+          info.cache.dirty = true;
+          // Trigger re-gather
+          callback();
+        };
+
         // install the watch fixtures
         if (info.options.installWatchFixtures ?? true) {
-          try {
-            await withSuperuserPgClientFromPgService(
-              pgService,
-              null,
-              (client) => client.query({ text: watchFixtures }),
-            );
-          } catch (e) {
-            const code = e?.code;
-            if (CLASH_CODES.includes(code)) {
-              // Ignore; most likely someone else is installing it currently
-            } else {
-              console.warn(
-                `Failed to install watch fixtures into '${pgService.name}'.\nInstalling watch fixtures requires superuser privileges; have you correctly configured a 'superuserConnectionString'?\nYou may also opt to configure 'installWatchFixtures: false' and install them yourself.\n\nPostgres says: ${e}`,
+          // Without the fixtures no change is ever notified, so a database
+          // that cannot be reached yet must not disable watch mode for good.
+          const installWatchFixtures = async (attempts: number) => {
+            try {
+              await withSuperuserPgClientFromPgService(
+                pgService,
+                null,
+                (client) => client.query({ text: watchFixtures }),
               );
+              if (attempts > 0 && !signal.aborted) {
+                // Changes made before the fixtures existed were not notified
+                regather();
+              }
+            } catch (e) {
+              if (signal.aborted) return;
+              const code = e?.code;
+              if (CLASH_CODES.includes(code)) {
+                // Ignore; most likely someone else is installing it currently
+              } else if (isConnectionError(e)) {
+                let delay = 50 * Math.pow(1.5, attempts);
+                const MAX_DELAY = 30_000;
+                if (delay > MAX_DELAY) {
+                  delay = MAX_DELAY * (Math.random() + 0.5);
+                }
+                console.warn(
+                  `Failed to connect to '${pgService.name}' to install watch fixtures (${e}); waiting ${delay.toFixed(0)}ms then retrying`,
+                );
+                const result = await abortableSleep(delay, signal, $$stop);
+                if (result !== $$stop) {
+                  installWatchFixtures(attempts + 1).then(null, noop);
+                }
+              } else {
+                console.warn(
+                  `Failed to install watch fixtures into '${pgService.name}'.\nInstalling watch fixtures requires superuser privileges; have you correctly configured a 'superuserConnectionString'?\nYou may also opt to configure 'installWatchFixtures: false' and install them yourself.\n\nPostgres says: ${e}`,
+                );
+              }
             }
-          }
+          };
+          await installWatchFixtures(0);
         }
         try {
           let eventStream =
             await pgService.pgSubscriber.subscribe("postgraphile_watch");
-          const $$stop = Symbol("stop");
-
-          const controller = new AbortController();
-          const signal = controller.signal;
-          unlistens.push(() => void controller.abort());
-
-          const regather = () => {
-            // Delete the introspection results
-            info.cache.introspectionResultsPromise = null;
-            // Deleting the introspection results is not sufficient since they might be replaced before gather runs again
-            info.cache.dirty = true;
-            // Trigger re-gather
-            callback();
-          };
           const waitNext = () => {
             const next = Promise.resolve(
               abortable(signal, $$stop, eventStream.next()),
@@ -741,7 +903,7 @@ export const PgIntrospectionPlugin: GraphileConfig.Plugin = {
             console.error(
               `postgraphile_watch subscription failed (${e}); waiting ${delay.toFixed(0)}ms then re-establishing`,
             );
-            const result = await abortable(signal, $$stop, sleep(delay));
+            const result = await abortableSleep(delay, signal, $$stop);
             if (result === $$stop) {
               return;
             }
@@ -834,21 +996,38 @@ function introspectPgServices(
       }
 
       // Do the introspection
-      const introspectionQuery = makeIntrospectionQuery();
-      const {
-        rows: [row],
-      } = await withPgClientFromPgService(
+      const { introspectionData, options } = await withPgClientFromPgService(
         pgService,
         pgService.pgSettingsForIntrospection ?? null,
-        (client) =>
-          client.query<{ introspection: string }>({
-            text: introspectionQuery,
-          }),
+        async (client) => {
+          const runQuery: RunQuery = async (text, values) => {
+            const {
+              rows: [row],
+            } = await client.query<[string]>({
+              text,
+              values,
+              arrayMode: true,
+            });
+            return row?.[0];
+          };
+          const options: PgIntrospectOptions = {
+            runQuery,
+            filters: { depends: "deptype in ('a', 'e')" },
+            prune: postgraphilePrune,
+            onlyEntities: [...DEFAULT_ENTITIES],
+            multipass: info.resolvedPreset.gather?.pgMultipassIntrospection
+              ? postgraphileMultipass({ schemas: pgService.schemas })
+              : false,
+          };
+          await info.process("pgIntrospection_options", {
+            serviceName: name,
+            options,
+          });
+          const introspectionData = await introspectRaw(options);
+          return { introspectionData, options };
+        },
       );
-      if (!row) {
-        throw new Error("Introspection failed");
-      }
-      return { pgService, introspectionText: row.introspection };
+      return { pgService, introspectionData, options };
     }),
   );
 }

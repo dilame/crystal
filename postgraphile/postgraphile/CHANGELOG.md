@@ -1,5 +1,545 @@
 # postgraphile
 
+## 5.3.0
+
+### Minor Changes
+
+- [#3168](https://github.com/graphile/crystal/pull/3168)
+  [`39bb5b6`](https://github.com/graphile/crystal/commit/39bb5b699addf676b0a12500a1f886b9cd2b6b8e)
+  Thanks [@tsnobip](https://github.com/tsnobip)! - Introduce `@argNDescription`
+  smart tag to allow documentation of PostgreSQL function arguments, where N is
+  the zero-based index of the argument.
+
+- [#3251](https://github.com/graphile/crystal/pull/3251)
+  [`cd04dd0`](https://github.com/graphile/crystal/commit/cd04dd095caaefe6477d2db609c421a2407cdd91)
+  Thanks [@benjie](https://github.com/benjie)! - Set
+  `preset.gather.pgMultipassIntrospection` to `true` to enable
+  `pg-introspection`'s new multipass introspection feature. This reduces
+  schema-building memory and registry size significantly in databases where many
+  resources are not exposed via PostGraphile (e.g. where there are unexposed
+  schemas, GRANTs used to choose what to expose, or in databases that use an
+  identical schema for each tenant where we've observed a 97% (!!) reduction in
+  heapTotal usage from building a schema).
+
+- [#3154](https://github.com/graphile/crystal/pull/3154)
+  [`8f91f06`](https://github.com/graphile/crystal/commit/8f91f0621b4effa2c9c678ccffd17836252aa8b2)
+  Thanks [@benjie](https://github.com/benjie)! - PgLtreePlugin now supports
+  `ltree` type installed into schemas outside the Postgres `search_path`
+
+### Patch Changes
+
+- [#3278](https://github.com/graphile/crystal/pull/3278)
+  [`978a2e8`](https://github.com/graphile/crystal/commit/978a2e826d3c48a2ee504c387af4eb059a983a88)
+  Thanks [@benjie](https://github.com/benjie)! - Graphile Utils now exports a
+  `scopedUtils` helper to bind Graphile helpers to a named generated type scope,
+  useful alongside `@graphile-pro/postgraphile` type generation. The returned
+  helpers can then infer table matches, attribute names, and other generated
+  types from that scope.
+
+  ```ts
+  import { scopedUtils } from "postgraphile/utils";
+
+  // These plugin factories will now automatically use the `<"api">` scope for
+  // generated types.
+  const { addPgTableOrderBy, addPgTableCondition } = scopedUtils("api");
+
+  addPgTableOrderBy("public.users", (_build, orderByAscDesc) =>
+    orderByAscDesc("BY_ID", "id"),
+  );
+  addPgTableCondition("public.users", "matchesId", (build) => {
+    // ...
+  });
+  ```
+
+- [#3289](https://github.com/graphile/crystal/pull/3289)
+  [`f4a54b8`](https://github.com/graphile/crystal/commit/f4a54b852193f15a880375110026b467615b524b)
+  Thanks [@benjie](https://github.com/benjie)! - Reduces database round trips
+  during multipass introspection, including when discovering multi-hop `@ref`
+  paths.
+
+- [#3241](https://github.com/graphile/crystal/pull/3241)
+  [`70ac137`](https://github.com/graphile/crystal/commit/70ac13730ff8a40d150f2557d8ee6938bd9054cd)
+  Thanks [@benjie](https://github.com/benjie)! - Remove a few more descriptions
+  when using the minify preset.
+
+- [#3275](https://github.com/graphile/crystal/pull/3275)
+  [`4006e74`](https://github.com/graphile/crystal/commit/4006e745910be3220ed1594ca0c4b56a4c7d4b1e)
+  Thanks [@benjie](https://github.com/benjie)! - Fix issue with untyped usage of
+  orderByAscDesc
+
+- [#3289](https://github.com/graphile/crystal/pull/3289)
+  [`828c108`](https://github.com/graphile/crystal/commit/828c108b01dd2ec1178425a784c80dc61cd01ff1)
+  Thanks [@benjie](https://github.com/benjie)! - Fixes multipass discovery of
+  enums referenced by `@foreignKey` so GraphQL fields use the expected enum
+  type. Related tables now expose their `@ref` fields when the entire ref path
+  stays within the exposed schemas.
+
+  Table-backed enum values now follow primary key order. Tables without a
+  primary key use the first unique constraint whose columns are all declared
+  `NOT NULL`.
+
+- [#3282](https://github.com/graphile/crystal/pull/3282)
+  [`581dfed`](https://github.com/graphile/crystal/commit/581dfed305527b14d84c0ccf47173b05bda0a197)
+  Thanks [@benjie](https://github.com/benjie)! - `pg-introspection` gains
+  `includePolicy` multipass introspection helper to make it easy to explicitly
+  request certain database entities be included in the introspection results.
+
+- [#3251](https://github.com/graphile/crystal/pull/3251)
+  [`8aa5408`](https://github.com/graphile/crystal/commit/8aa5408f9a31390f2335b9f18b7b1765ab087e83)
+  Thanks [@benjie](https://github.com/benjie)! - Allow `@types/node` versions
+  22, 24 and 26, making it easier for consumers to use the Node.js types that
+  match their projects.
+
+- [#3228](https://github.com/graphile/crystal/pull/3228)
+  [`52b45ae`](https://github.com/graphile/crystal/commit/52b45aedc8e32cd17e8c86ec09f00d57f5765d6e)
+  Thanks [@benjie](https://github.com/benjie)! - Fixes a bug where smart tags
+  such as `@sortable` and `@filterable` would have a function appear in the
+  schema (e.g. as order/filter options) even though invoking the function would
+  always result in a permissions error. If you're using PgRBACPlugin (enabled by
+  default in Amber preset, disabled by V4 preset unless `ignoreRBAC: false` is
+  specified) then this might result in some inaccessible fields being removed
+  from your GraphQL schema.
+
+- [#3277](https://github.com/graphile/crystal/pull/3277)
+  [`c27629f`](https://github.com/graphile/crystal/commit/c27629ff48ed9fe7e65590f41b6db2898ce31e3e)
+  Thanks [@benjie](https://github.com/benjie)! - When using
+  `@graphile-pro/postgraphile` v0.4.0+ for type generation,
+  `addPgTableCondition` now infers the table's attributes for
+  `condition.where({ type: "attribute", ... })` in `apply` callbacks.
+
+- [#3242](https://github.com/graphile/crystal/pull/3242)
+  [`220beb3`](https://github.com/graphile/crystal/commit/220beb352c94e84681b74603a0706d5db4e64609)
+  Thanks [@benjie](https://github.com/benjie)! - The `minify` preset and
+  MinifySchemaPlugin now enable you to configure if you'd like descriptions
+  (default: true), deprecation reasons (default: true) and deprecated entities
+  (default: false) dropped from the schema on minify.
+
+- [#3276](https://github.com/graphile/crystal/pull/3276)
+  [`71d38cf`](https://github.com/graphile/crystal/commit/71d38cfba66aae28afbe85192aedeedbac423e91)
+  Thanks [@benjie](https://github.com/benjie)! - `addPgTableOrderBy`'s callback
+  gains an `orderByAscDesc` helper:
+
+  ```ts
+  addPgTableOrderBy("public.users", (_build, orderByAscDesc) =>
+    orderByAscDesc("BY_ID", "id"),
+  );
+  ```
+
+  When using the latest PostGraphile Pro plugin (v0.4.0+) to generate types,
+  this helper infers the resource from `"public.users"` and checks attribute
+  names in strings, order specs, and query builder callbacks. (The standalone
+  `orderByAscDesc` export still requires an explicit resource type for
+  table-specific checking.)
+
+- Updated dependencies
+  [[`978a2e8`](https://github.com/graphile/crystal/commit/978a2e826d3c48a2ee504c387af4eb059a983a88),
+  [`9043312`](https://github.com/graphile/crystal/commit/90433121721ae55ddbc58bc0671343b62369aa61),
+  [`4e3eed9`](https://github.com/graphile/crystal/commit/4e3eed927a09f0a36938d482f2eda86cab15156a),
+  [`85c2ae5`](https://github.com/graphile/crystal/commit/85c2ae5807a30310e22c8b7f685603d2e362fdaf),
+  [`6290ef9`](https://github.com/graphile/crystal/commit/6290ef93dc25748c5dbc74ec35d6a79fc4f765cd),
+  [`81e4bd4`](https://github.com/graphile/crystal/commit/81e4bd40e92fbab863bebe5708d335f1eac923ec),
+  [`39bb5b6`](https://github.com/graphile/crystal/commit/39bb5b699addf676b0a12500a1f886b9cd2b6b8e),
+  [`f4a54b8`](https://github.com/graphile/crystal/commit/f4a54b852193f15a880375110026b467615b524b),
+  [`b47e1e8`](https://github.com/graphile/crystal/commit/b47e1e803c697853bb33a57a0ae370f0667b9849),
+  [`70ac137`](https://github.com/graphile/crystal/commit/70ac13730ff8a40d150f2557d8ee6938bd9054cd),
+  [`b6e235b`](https://github.com/graphile/crystal/commit/b6e235b596884567c1ec4cf9776ca683184040ae),
+  [`6e438e0`](https://github.com/graphile/crystal/commit/6e438e058efd6822cd2838c53e2f5c3a3af1f868),
+  [`4006e74`](https://github.com/graphile/crystal/commit/4006e745910be3220ed1594ca0c4b56a4c7d4b1e),
+  [`061e748`](https://github.com/graphile/crystal/commit/061e7483703dbde46893577d247ddd38582132d2),
+  [`828c108`](https://github.com/graphile/crystal/commit/828c108b01dd2ec1178425a784c80dc61cd01ff1),
+  [`581dfed`](https://github.com/graphile/crystal/commit/581dfed305527b14d84c0ccf47173b05bda0a197),
+  [`8aa5408`](https://github.com/graphile/crystal/commit/8aa5408f9a31390f2335b9f18b7b1765ab087e83),
+  [`26f4188`](https://github.com/graphile/crystal/commit/26f418812f05f798bf3be5117e7933abf150ece8),
+  [`52b45ae`](https://github.com/graphile/crystal/commit/52b45aedc8e32cd17e8c86ec09f00d57f5765d6e),
+  [`909bba2`](https://github.com/graphile/crystal/commit/909bba295280bbc46a365ef3a08bc3eae236b5fd),
+  [`5a5490e`](https://github.com/graphile/crystal/commit/5a5490e2cff4c7c0df4c0a9d605027cffea30068),
+  [`12a8bd0`](https://github.com/graphile/crystal/commit/12a8bd0c1df0466d42d3b2217bf964b0834169ee),
+  [`c27629f`](https://github.com/graphile/crystal/commit/c27629ff48ed9fe7e65590f41b6db2898ce31e3e),
+  [`cd04dd0`](https://github.com/graphile/crystal/commit/cd04dd095caaefe6477d2db609c421a2407cdd91),
+  [`220beb3`](https://github.com/graphile/crystal/commit/220beb352c94e84681b74603a0706d5db4e64609),
+  [`8f91f06`](https://github.com/graphile/crystal/commit/8f91f0621b4effa2c9c678ccffd17836252aa8b2),
+  [`71d38cf`](https://github.com/graphile/crystal/commit/71d38cfba66aae28afbe85192aedeedbac423e91)]:
+  - graphile-utils@5.2.0
+  - grafast@1.3.0
+  - @dataplan/pg@1.3.0
+  - graphile-build-pg@5.3.0
+  - graphile-build@5.2.2
+
+## 5.2.2
+
+### Patch Changes
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830)
+  Thanks [@benjie](https://github.com/benjie)! - Detect duplicate directive
+  arguments by name in `extendSchema`.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830)
+  Thanks [@benjie](https://github.com/benjie)! - Treat an empty deprecation
+  reason as a deprecation.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729)
+  Thanks [@benjie](https://github.com/benjie)! - Preserve argument defaults of
+  `0`, `false`, `""`, and `null` when an argument or its variable is omitted.
+
+  Preserve explicit `null` argument defaults declared with `extendSchema`.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729)
+  Thanks [@benjie](https://github.com/benjie)! - Stricter handling of falsy
+  values.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830)
+  Thanks [@benjie](https://github.com/benjie)! - Pass JWT claims such as
+  `false`, `0`, and `""` through to PostgreSQL settings.
+
+- [#3298](https://github.com/graphile/crystal/pull/3298)
+  [`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830)
+  Thanks [@benjie](https://github.com/benjie)! - Honour zero JWT expirations and
+  signing lifetimes.
+
+- [#3290](https://github.com/graphile/crystal/pull/3290)
+  [`b9cd9fd`](https://github.com/graphile/crystal/commit/b9cd9fdc8c052adb6be48e2e25ad576fe97bd1e4)
+  Thanks [@benjie](https://github.com/benjie)! - Fix cursor pagination sometimes
+  skipping rows when an `ORDER BY` column is nullable.
+- Updated dependencies
+  [[`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830),
+  [`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830),
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729),
+  [`830c26c`](https://github.com/graphile/crystal/commit/830c26c31655e10ed1e4a6c5f84df1d0156ae729),
+  [`49e5db2`](https://github.com/graphile/crystal/commit/49e5db291d69398ac99a6a6165e989de9be2b830),
+  [`b9cd9fd`](https://github.com/graphile/crystal/commit/b9cd9fdc8c052adb6be48e2e25ad576fe97bd1e4)]:
+  - graphile-utils@5.1.1
+  - graphile-build@5.2.1
+  - grafast@1.2.2
+  - @dataplan/pg@1.2.2
+  - grafserv@1.0.4
+  - graphile-config@1.1.3
+  - graphile-build-pg@5.2.2
+
+## 5.2.1
+
+### Patch Changes
+
+- [#3237](https://github.com/graphile/crystal/pull/3237)
+  [`d08b898`](https://github.com/graphile/crystal/commit/d08b898010ef6cbbdf2f365c62b9f5cc850b72fa)
+  Thanks [@hos](https://github.com/hos)! - Fix
+  `Cannot read properties of undefined (reading '0')` when a step is inlined via
+  subquery into a parent `.single()` that found no row.
+- Updated dependencies
+  [[`d08b898`](https://github.com/graphile/crystal/commit/d08b898010ef6cbbdf2f365c62b9f5cc850b72fa)]:
+  - @dataplan/pg@1.2.1
+
+## 5.2.0
+
+### Minor Changes
+
+- [#3148](https://github.com/graphile/crystal/pull/3148)
+  [`854e98a`](https://github.com/graphile/crystal/commit/854e98aa7f81bf85a879d7ac85ae30c807cfc7c3)
+  Thanks [@benjie](https://github.com/benjie)! - Switch `PgSelectStep` and
+  `PgUnionStep` from a subquery lateral join to a **materialized** CTE lateral
+  join. This appears to fix some bad planning decisions that Postgres can make,
+  e.g. where it might attempt a full table scan hash join rather than a fast
+  loop with efficient index lookups.
+
+- [#3172](https://github.com/graphile/crystal/pull/3172)
+  [`ead97bc`](https://github.com/graphile/crystal/commit/ead97bc8071b2f4272ba8faf9ae86e302408359a)
+  Thanks [@benjie](https://github.com/benjie)! - `build.getGraphQLTypeByPgCodec`
+  now reflects input/output type based on variant; manual narrowing is no longer
+  required.
+
+- [#3178](https://github.com/graphile/crystal/pull/3178)
+  [`80545aa`](https://github.com/graphile/crystal/commit/80545aa82b3c108f4738b61579bc5dbfbbd63917)
+  Thanks [@benjie](https://github.com/benjie)! - `pgResource.get(...)` now
+  allows steps representing null/undefined in each field - requiring the steps
+  be non-null does not guarantee the result will exist so it just adds burden
+  for plan writers without benefit.
+
+- [#3185](https://github.com/graphile/crystal/pull/3185)
+  [`fac3cd3`](https://github.com/graphile/crystal/commit/fac3cd3d10c1501fc7decf55c634ff1dd79d10a2)
+  Thanks [@benjie](https://github.com/benjie)! - `PgInsertSingleStep`,
+  `PgUpdateSingleStep` and `PgDeleteSingleStep` gain new experimental "wrap"
+  functionality allowing you to wrap a CRUD mutation with logic before and after
+  whilst retaining access to the database transaction (e.g. to allow
+  abort/rollback). Useful for data validation, coercion, result validation, and
+  auditing.
+
+- [#3192](https://github.com/graphile/crystal/pull/3192)
+  [`e8709d1`](https://github.com/graphile/crystal/commit/e8709d1ed9cf883d0a434d36915a1e1b82291f0a)
+  Thanks [@benjie](https://github.com/benjie)! - PgExecutor now groups similar
+  queries and runs them through the same connection, reducing the overhead from
+  multiple transaction handshakes and making better use of prepared statements
+  and similar optimizations. Reduces both parallelism and overhead, hopefully
+  netting an overall performance win with some potential per-request latency
+  trade-offs.
+
+- [#3173](https://github.com/graphile/crystal/pull/3173)
+  [`c7dfb07`](https://github.com/graphile/crystal/commit/c7dfb072592ac0a706b2a2b2d27307fe4db3fbbe)
+  Thanks [@benjie](https://github.com/benjie)! - Fixed @returnType for functions
+  returning setof (for lists and connections) - thanks @tsnobip!
+
+- [#3146](https://github.com/graphile/crystal/pull/3146)
+  [`cfda9fa`](https://github.com/graphile/crystal/commit/cfda9fa6905a6f6eeca12e77bfb1f13024368283)
+  Thanks [@benjie](https://github.com/benjie)! - `PgSelectStep` now allows
+  influencing the inlining strategy used to inline one query into a parent with
+  `setInliningStrategy(...)`: `preferLeftJoin`, `preferSubquery`, `auto` or
+  `forbidden`. It also allows influencing how child queries inline into the
+  current query with `setChildInliningStrategy(...)`; this applies when the
+  child uses `auto`, unless set to `forbidden` in which case children are not
+  inlined.
+
+  The auto behavior (default) is now smarter: rather than always using a left
+  join where possible (as before), the system will now aim to have no more than
+  7 joins (to avoid combinatorics pressure in PostgreSQL query planning) and
+  will also not use a left join to inline a PgSelectStep that itself has joins,
+  inlined children, or `.apply()`s - instead a subquery will be used. This will
+  likely impact your query performances (hence semver minor) but hopefully in a
+  positive way - especially if you have large queries with lots of to-one
+  relations at many depths.
+
+- [#3125](https://github.com/graphile/crystal/pull/3125)
+  [`a531205`](https://github.com/graphile/crystal/commit/a531205c0022e45f39f16bc53018b6d0ee7fe1fa)
+  Thanks [@benjie](https://github.com/benjie)! - Empty ranges are now recognized
+  and represented both on input and output.
+
+- [#3180](https://github.com/graphile/crystal/pull/3180)
+  [`2ab53f8`](https://github.com/graphile/crystal/commit/2ab53f8e81e88206ee3f5d79f634d959bc4558d5)
+  Thanks [@benjie](https://github.com/benjie)! - Use `unnest()` rather than
+  `json_array_elements()` to feed pgSettings to Postgres.
+
+- [#3178](https://github.com/graphile/crystal/pull/3178)
+  [`753ee63`](https://github.com/graphile/crystal/commit/753ee63dbf96d9eb536a67eede6a9f09f0f12e24)
+  Thanks [@benjie](https://github.com/benjie)! - `pgResource.find(...)` is now
+  more precise about the requirements of the fields; previously `Step<any>` was
+  accepted, but now the Step must represent the datatype of the field (or
+  null/undefined).
+
+- [#3122](https://github.com/graphile/crystal/pull/3122)
+  [`7d10815`](https://github.com/graphile/crystal/commit/7d1081585f94f901cf05586fe06fc259618210fc)
+  Thanks [@benjie](https://github.com/benjie)! - Improves types in
+  `@dataplan/pg` around codecs, resources, nullability, range values, and
+  resource execution arguments. Adds support for PostGraphile Pro (V5) type
+  generation.
+
+  **NOTE**: `pgResource.execute(...)` no longer accepts `pgCodec` in the
+  arguments; it was always ignored internally because the parameter codec was
+  used, now we explicitly don't accept it. `{ step, name?, pgCodec }` &rarr;
+  `{ step, name? }`
+
+  The new PostGraphile Pro (V5) plugin can generate registry, plan resolver,
+  introspection (for smart tags) and other related types, and even supports
+  correct types across multiple PostGraphile schemas in the same TypeScript
+  environment. The generated-schema-aware types provide checked schema names,
+  tables, fields, arguments, nullability, and PostgreSQL resource types where
+  available, while preserving broad fallbacks when they are not.
+
+  With this plugin, many of the standard PostGraphile APIs can become more
+  strongly typed with minimal user input. If you only have one PostGraphile
+  instance then using the default generation should be picked up automatically
+  by most plugin helpers -- `extendSchema()`, `wrapPlans()` (for the
+  filter-based form of `wrapPlans()`, pass the `scope` property to options
+  rather than adding a generic, this allows the filter return type to still be
+  inferred automatically), `pgSmartTags()`, `changeNullability()`,
+  `addPgTableCondition()`, `addPgTableOrderBy()` -- and for manual plugins you
+  can use the `scopedPlugin(...)` helper to define your plugin. If you run
+  multiple schemas then you can pass a generic (e.g.
+  `extendSchema<"public-api">(...)`) to indicate the types to use.
+
+- [#3177](https://github.com/graphile/crystal/pull/3177)
+  [`23fe156`](https://github.com/graphile/crystal/commit/23fe156e14ac3971ac71d33b230b6340252aa5fa)
+  Thanks [@benjie](https://github.com/benjie)! - Automatically skip fetches when
+  we know no rows can be returned due to `WHERE some_column = null` (which is
+  always falsy).
+
+- [#3185](https://github.com/graphile/crystal/pull/3185)
+  [`e529f24`](https://github.com/graphile/crystal/commit/e529f2454f5f899f29ff156ecb7f242ea43b7753)
+  Thanks [@benjie](https://github.com/benjie)! - `PgUpdateSingleStep` no longer
+  throws an error if you don't provide any values to update; instead it simply
+  exits having changed no rows.
+
+- [#3138](https://github.com/graphile/crystal/pull/3138)
+  [`3953e87`](https://github.com/graphile/crystal/commit/3953e87e72096281bb6b0edb8b3c96b6c05a8961)
+  Thanks [@benjie](https://github.com/benjie)! - Slightly more stable ordering
+  is used in schema construction, to make schemas ordering more stable. (Sadly,
+  introducing this is likely to change the order of your schema.)
+
+- [#3144](https://github.com/graphile/crystal/pull/3144)
+  [`56ae052`](https://github.com/graphile/crystal/commit/56ae0524d74b9162b433afb4cc32b23e69a97bd7)
+  Thanks [@benjie](https://github.com/benjie)! - `addPgTableCondition()` and
+  `addPgTableOrderBy()` now support the match being specified as a string:
+  `my_schema.my_table` or `"my.weird.schema"."my""weird""table"` saving you
+  having to type out object definitions (previously:
+  `{schemaName:"my_schema",tableName:"my_table"}`)
+
+### Patch Changes
+
+- [#3151](https://github.com/graphile/crystal/pull/3151)
+  [`f309fd7`](https://github.com/graphile/crystal/commit/f309fd716ebf1aaa21ef0b3c8ef0b25c7772953e)
+  Thanks [@benjie](https://github.com/benjie)! - Did you know the parent step
+  for a table type isn't necessarily a PgSelectSingleStep? It can also be a
+  PgInsertSingleStep, PgUpdateSingleStep or PgDeleteSingleStep. Normally this
+  doesn't matter to much - if all you're doing is `.get(attr)` then it should
+  work great (and makes the mutations better because they're only
+  `RETURNING ...` the attributes you need); but if you want to do
+  `$parent.select(...)` now you have an issue...
+
+  Introducing `PgClassSingleStep.toSelectSingle()`; now you can easily get a
+  PgSelectSingleStep to work with:
+
+  ```ts
+  const myPlan = ($parentClass: PgClassSingleStep, fieldArgs) => {
+    const $parent: PgSelectSingleStep = $parentClass.toSelectSingle();
+    $parent.select(/*...*/)
+  ```
+
+- [#3109](https://github.com/graphile/crystal/pull/3109)
+  [`e991bd8`](https://github.com/graphile/crystal/commit/e991bd887243bb7cac6426e3e1c54e2ebb0ccc31)
+  Thanks [@benjaie](https://github.com/benjaie)! - Add groundwork for modified
+  PostgreSQL codecs keyed by type modifier and constraints, including base-codec
+  relationships for GraphQL type resolution.
+
+- [#3173](https://github.com/graphile/crystal/pull/3173)
+  [`901c0d1`](https://github.com/graphile/crystal/commit/901c0d1e508f445b03bf848fdf38793aaff2194a)
+  Thanks [@benjie](https://github.com/benjie)! - Fixes bug in "Reads and enables
+  pagination through a set of ..." message (Int4 -> Int, Int8 -> BigInt, honours
+  inflection for types, etc)
+
+- [#3182](https://github.com/graphile/crystal/pull/3182)
+  [`061e9b2`](https://github.com/graphile/crystal/commit/061e9b22ed8bc4b514de6a1e670a131628a3f27c)
+  Thanks [@benjie](https://github.com/benjie)! - Performance: add deduplication
+  of queries directly to `pgSelect`.
+
+- [#3186](https://github.com/graphile/crystal/pull/3186)
+  [`03251c3`](https://github.com/graphile/crystal/commit/03251c370f5b7fa1c6e1573aa771033d3d09cb16)
+  Thanks [@benjaie](https://github.com/benjaie)! - Add
+  `GraphileConfig.DataplanPgClient` in more places so you get your chosen
+  adaptor showing up in the types automatically.
+
+- [#3132](https://github.com/graphile/crystal/pull/3132)
+  [`ce7a395`](https://github.com/graphile/crystal/commit/ce7a39548af4dfc830f63cdf00b7a669a01ccfcc)
+  Thanks [@copilot-swe-agent](https://github.com/apps/copilot-swe-agent)! -
+  Remove `stripInternal` from the shared TypeScript compiler options.
+  Previously, symbols tagged with `/** @internal */` were stripped from the
+  generated `.d.ts` declaration files; they will now be included. This makes
+  internal APIs visible in TypeScript but does not change any runtime behaviour.
+
+- [#3176](https://github.com/graphile/crystal/pull/3176)
+  [`0ea54a4`](https://github.com/graphile/crystal/commit/0ea54a423f7e2f3d802a2f98099427a7c24bd898)
+  Thanks [@benjaie](https://github.com/benjaie)! - Improve types for
+  `wrapPlans()`' SmartFieldPlanResolver.
+
+- [#3152](https://github.com/graphile/crystal/pull/3152)
+  [`bd44c67`](https://github.com/graphile/crystal/commit/bd44c67fd675a16d5c96d71be20604d2fe0c5ab9)
+  Thanks [@benjie](https://github.com/benjie)! - Query builder gains
+  `.getOrderIsUnique()` with some big comments about how you probably shouldn't
+  use it...
+
+- [#3175](https://github.com/graphile/crystal/pull/3175)
+  [`6856d78`](https://github.com/graphile/crystal/commit/6856d7836d6b88d545b0f5b2b8c23bad2da937b1)
+  Thanks [@benjaie](https://github.com/benjaie)! - The `@dataplan/pg` adaptor
+  type is now guessed from which adaptors you have loaded into TypeScript (via
+  path imports), so casting `@dataplan/pg`'s `PgClient` to
+  `NodePostgresPgClient` (to indicate you're using `@dataplan/pg/adaptors/pg`)
+  should no longer be necessary in most cases.
+
+- [#3142](https://github.com/graphile/crystal/pull/3142)
+  [`582e349`](https://github.com/graphile/crystal/commit/582e3497e2cb665f73be581da775d0b5e4577473)
+  Thanks [@benjie](https://github.com/benjie)! - `addPgTableOrderBy`'s
+  `orderByAscDesc` helper can now handle a list of expressions via the callback
+  shape.
+
+- [#3187](https://github.com/graphile/crystal/pull/3187)
+  [`92dbe1b`](https://github.com/graphile/crystal/commit/92dbe1b1d9acf696df84322f31ab05c77d09c578)
+  Thanks [@benjie](https://github.com/benjie)! - `*WithPgClient()` steps can now
+  use full Multistep syntax, not just record syntax
+
+- [#3194](https://github.com/graphile/crystal/pull/3194)
+  [`4b948fc`](https://github.com/graphile/crystal/commit/4b948fc7a440887ee35f43e22fa0ae0f420ec3c1)
+  Thanks [@benjie](https://github.com/benjie)! - Fix a bug in `connection()`
+  where adding pagination arguments (e.g. `first: 0`) for a connection over a
+  full-pagination-support step would force the underlying collection to fetch
+  even when none of the data was needed for rendering (e.g. no
+  `nodes`/`edges`/`pageInfo` requested). This is particularly relevant to
+  PostGraphile queries such as `{ allRows(first: 0) { totalCount } }` which
+  would incorrectly issue two SQL queries instead of one.
+
+- [#3135](https://github.com/graphile/crystal/pull/3135)
+  [`f47ce6d`](https://github.com/graphile/crystal/commit/f47ce6d2a541e937713c930f69936d2ce66ff756)
+  Thanks [@benjie](https://github.com/benjie)! - `wrapPlans` can use full
+  `GraphileBuild.Build` object in callback, not partial type.
+
+- [#3188](https://github.com/graphile/crystal/pull/3188)
+  [`a38b59f`](https://github.com/graphile/crystal/commit/a38b59fecdfef010aab86ece61c64d42f152a166)
+  Thanks [@benjie](https://github.com/benjie)! - Expose `prepare` function that
+  performs operation planning but does not execute the operation. Useful for
+  pre-warming the operation plan cache on server start.
+
+- [#3172](https://github.com/graphile/crystal/pull/3172)
+  [`18bbd00`](https://github.com/graphile/crystal/commit/18bbd00b85dd32b248e5832bafa5d2202402c96c)
+  Thanks [@benjie](https://github.com/benjie)! - `build.getTypeMetaByName` now
+  returns a TypeScript union of TypeMeta that differentiates over
+  `{kind: "OBJECT" | "INTERFACE" | "UNION" | "SCALAR" | "ENUM" | "INPUT_OBJECT", ...}`,
+  allowing you to get a typed `scope` by simply asserting the `typeMeta.kind`
+  you're expecting.
+- Updated dependencies
+  [[`8fc04f0`](https://github.com/graphile/crystal/commit/8fc04f0ecf8bfaac713992b494b94f61f942630b),
+  [`5e6bb5f`](https://github.com/graphile/crystal/commit/5e6bb5f173f97bf92ab1dd9324d8f3e0897812cb),
+  [`854e98a`](https://github.com/graphile/crystal/commit/854e98aa7f81bf85a879d7ac85ae30c807cfc7c3),
+  [`7c39592`](https://github.com/graphile/crystal/commit/7c39592b14290536d9db19ad811e89e7eef3388c),
+  [`85a3d1c`](https://github.com/graphile/crystal/commit/85a3d1c4610c4e74086d6cb1f05ed25e8904da02),
+  [`26a3fc4`](https://github.com/graphile/crystal/commit/26a3fc47952afe75eaafa647249f197ce06ee10e),
+  [`ead97bc`](https://github.com/graphile/crystal/commit/ead97bc8071b2f4272ba8faf9ae86e302408359a),
+  [`92978f3`](https://github.com/graphile/crystal/commit/92978f39316da4e18c619be255d775d0e29843f7),
+  [`f309fd7`](https://github.com/graphile/crystal/commit/f309fd716ebf1aaa21ef0b3c8ef0b25c7772953e),
+  [`80545aa`](https://github.com/graphile/crystal/commit/80545aa82b3c108f4738b61579bc5dbfbbd63917),
+  [`fac3cd3`](https://github.com/graphile/crystal/commit/fac3cd3d10c1501fc7decf55c634ff1dd79d10a2),
+  [`e991bd8`](https://github.com/graphile/crystal/commit/e991bd887243bb7cac6426e3e1c54e2ebb0ccc31),
+  [`631ed94`](https://github.com/graphile/crystal/commit/631ed94ec6a26c0016ef60fc561b612139b7460c),
+  [`e8709d1`](https://github.com/graphile/crystal/commit/e8709d1ed9cf883d0a434d36915a1e1b82291f0a),
+  [`c7dfb07`](https://github.com/graphile/crystal/commit/c7dfb072592ac0a706b2a2b2d27307fe4db3fbbe),
+  [`901c0d1`](https://github.com/graphile/crystal/commit/901c0d1e508f445b03bf848fdf38793aaff2194a),
+  [`e3bbac3`](https://github.com/graphile/crystal/commit/e3bbac34cb35274c45ed932a0ace174e16c16052),
+  [`061e9b2`](https://github.com/graphile/crystal/commit/061e9b22ed8bc4b514de6a1e670a131628a3f27c),
+  [`cfda9fa`](https://github.com/graphile/crystal/commit/cfda9fa6905a6f6eeca12e77bfb1f13024368283),
+  [`a531205`](https://github.com/graphile/crystal/commit/a531205c0022e45f39f16bc53018b6d0ee7fe1fa),
+  [`261078d`](https://github.com/graphile/crystal/commit/261078dc4839e00048e8bb6a8e27bb91374c56a0),
+  [`2ab53f8`](https://github.com/graphile/crystal/commit/2ab53f8e81e88206ee3f5d79f634d959bc4558d5),
+  [`90810f5`](https://github.com/graphile/crystal/commit/90810f52024bb2ab006864a5701b4df99be5e1a1),
+  [`03251c3`](https://github.com/graphile/crystal/commit/03251c370f5b7fa1c6e1573aa771033d3d09cb16),
+  [`0c73163`](https://github.com/graphile/crystal/commit/0c73163f8f543ec7ef709f177346341506d6daf7),
+  [`753ee63`](https://github.com/graphile/crystal/commit/753ee63dbf96d9eb536a67eede6a9f09f0f12e24),
+  [`ce7a395`](https://github.com/graphile/crystal/commit/ce7a39548af4dfc830f63cdf00b7a669a01ccfcc),
+  [`0ea54a4`](https://github.com/graphile/crystal/commit/0ea54a423f7e2f3d802a2f98099427a7c24bd898),
+  [`7d10815`](https://github.com/graphile/crystal/commit/7d1081585f94f901cf05586fe06fc259618210fc),
+  [`bd44c67`](https://github.com/graphile/crystal/commit/bd44c67fd675a16d5c96d71be20604d2fe0c5ab9),
+  [`23fe156`](https://github.com/graphile/crystal/commit/23fe156e14ac3971ac71d33b230b6340252aa5fa),
+  [`6856d78`](https://github.com/graphile/crystal/commit/6856d7836d6b88d545b0f5b2b8c23bad2da937b1),
+  [`582e349`](https://github.com/graphile/crystal/commit/582e3497e2cb665f73be581da775d0b5e4577473),
+  [`92dbe1b`](https://github.com/graphile/crystal/commit/92dbe1b1d9acf696df84322f31ab05c77d09c578),
+  [`e529f24`](https://github.com/graphile/crystal/commit/e529f2454f5f899f29ff156ecb7f242ea43b7753),
+  [`4b948fc`](https://github.com/graphile/crystal/commit/4b948fc7a440887ee35f43e22fa0ae0f420ec3c1),
+  [`3953e87`](https://github.com/graphile/crystal/commit/3953e87e72096281bb6b0edb8b3c96b6c05a8961),
+  [`f0efc90`](https://github.com/graphile/crystal/commit/f0efc90930ffb1c43e3dab63c21a5b244bf2f94c),
+  [`f47ce6d`](https://github.com/graphile/crystal/commit/f47ce6d2a541e937713c930f69936d2ce66ff756),
+  [`56ae052`](https://github.com/graphile/crystal/commit/56ae0524d74b9162b433afb4cc32b23e69a97bd7),
+  [`92b3ddf`](https://github.com/graphile/crystal/commit/92b3ddfaac44b273757c263529b41fd7bd25aaeb),
+  [`a38b59f`](https://github.com/graphile/crystal/commit/a38b59fecdfef010aab86ece61c64d42f152a166),
+  [`18bbd00`](https://github.com/graphile/crystal/commit/18bbd00b85dd32b248e5832bafa5d2202402c96c)]:
+  - grafast@1.2.0
+  - graphile-utils@5.1.0
+  - @dataplan/pg@1.2.0
+  - graphile-build-pg@5.2.0
+  - @dataplan/json@1.0.2
+  - @graphile/lru@5.0.1
+  - grafserv@1.0.3
+  - graphile-build@5.2.0
+  - graphile-config@1.1.2
+  - pg-sql2@5.0.2
+  - tamedevil@0.1.2
+
 ## 5.1.5
 
 ### Patch Changes

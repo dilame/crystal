@@ -18,6 +18,11 @@ namespace
 booleans
 preprocessor
 unformatted
+inline
+inlined
+inlining
+subquery
+subqueries
 (?i)autofixed
 pg-sql2
 [Gg]rafast
@@ -30,3 +35,4 @@ TSDoc
 backoff
 (?i)accessors
 (?i)accessor
+(?i)multipass

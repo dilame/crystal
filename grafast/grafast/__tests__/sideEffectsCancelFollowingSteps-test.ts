@@ -4,8 +4,10 @@ import { resolvePreset } from "graphile-config";
 import { it } from "mocha";
 
 import {
+  constant,
   context,
   grafast,
+  inhibitOnNull,
   makeGrafastSchema,
   sideEffect,
 } from "../dist/index.js";
@@ -89,4 +91,156 @@ it("cancels future steps on error", async () => {
     ],
   );
   assert.equal(contextValue.number, 4);
+});
+
+it("does not discard an earlier side effect when the returned side effect is inhibited", async () => {
+  const schema = makeGrafastSchema({
+    typeDefs: /* GraphQL */ `
+      type Query {
+        noop: Int
+      }
+      type Mutation {
+        test(a: Int): Int
+      }
+    `,
+    objects: {
+      Mutation: {
+        plans: {
+          test(_, fieldArgs) {
+            sideEffect(null, () => {
+              throw new Error("Moo");
+            });
+            const $a = inhibitOnNull(fieldArgs.getRaw("a"));
+            return sideEffect($a, (a) => a + 2);
+          },
+        },
+      },
+    },
+    enableDeferStream: false,
+  });
+
+  const result = await grafast({
+    schema,
+    source: /* GraphQL */ `
+      mutation {
+        test(a: null)
+      }
+    `,
+    resolvedPreset,
+  });
+  if (!("data" in result)) {
+    throw new Error("Unexpected response shape");
+  }
+  assert.deepEqual(result.data, { test: null });
+  assert.deepEqual(
+    result.errors?.map((e) => e.message),
+    ["Moo"],
+  );
+});
+
+// TODO: rename this test file to just 'sideEffects' maybe...
+it("does not reuse a context access step across mutation fields", async () => {
+  const schema = makeGrafastSchema({
+    typeDefs: /* GraphQL */ `
+      type Query {
+        noop: Int
+      }
+      type Mutation {
+        mutationOne: Int
+        mutationTwo: Int
+        mutationThree: Int
+      }
+    `,
+    objects: {
+      Mutation: {
+        plans: {
+          mutationOne() {
+            const $context = context();
+            sideEffect($context, (context) => {
+              context.number = 1;
+            });
+            const $foo = $context.get("number");
+            return $foo;
+          },
+          mutationTwo() {
+            const $context = context();
+            sideEffect($context, (context) => {
+              context.number = 2;
+            });
+            const $foo = $context.get("number");
+            return $foo;
+          },
+          mutationThree() {
+            const $context = context();
+            sideEffect($context, (context) => {
+              context.number = 3;
+            });
+            const $foo = $context.get("number");
+            return $foo;
+          },
+        },
+      },
+    },
+    enableDeferStream: false,
+  });
+
+  const contextValue = { number: 0 };
+  const result = await grafast({
+    schema,
+    source: /* GraphQL */ `
+      mutation {
+        mutationOne
+        mutationTwo
+        mutationThree
+      }
+    `,
+    resolvedPreset,
+    contextValue,
+  });
+  if (!("data" in result)) {
+    throw new Error("Unexpected response shape");
+  }
+  assert.deepEqual(result, {
+    data: {
+      mutationOne: 1,
+      mutationTwo: 2,
+      mutationThree: 3,
+    },
+  });
+  assert.deepEqual(contextValue, { number: 3 });
+});
+
+it("finishes async descendants before starting the next mutation field", async () => {
+  let completed = false;
+  const schema = makeGrafastSchema({
+    typeDefs: `
+      type Query { noop: Int }
+      type Mutation { first: Payload, second: Boolean! }
+      type Payload { value: Int }
+    `,
+    objects: {
+      Mutation: {
+        plans: {
+          first: () => constant({}),
+          second: () => sideEffect(null, () => completed),
+        },
+      },
+      Payload: {
+        plans: {
+          value: () =>
+            sideEffect(null, async () => {
+              await Promise.resolve();
+              completed = true;
+              return 1;
+            }),
+        },
+      },
+    },
+  });
+  const result = await grafast({
+    schema,
+    source: "mutation { first { value } second }",
+    resolvedPreset,
+  });
+  assert.deepEqual(result, { data: { first: { value: 1 }, second: true } });
 });

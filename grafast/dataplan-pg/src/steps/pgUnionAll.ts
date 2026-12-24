@@ -16,7 +16,6 @@ import {
   exportAs,
   first,
   isDev,
-  isPromiseLike,
   lambda,
   reverseArray,
   SafeError,
@@ -28,7 +27,7 @@ import { $$symbolToIdentifier, $$toSQL, sql } from "pg-sql2";
 import type { PgCodecAttributes } from "../codecs.ts";
 import { TYPES } from "../codecs.ts";
 import type { PgResource, PgResourceUnique } from "../datasource.ts";
-import type { PgExecutor, PgExecutorInput } from "../executor.ts";
+import { PgExecutor } from "../executor.ts";
 import type { PgCodecRefPath, PgCodecRelation, PgGroupSpec } from "../index.ts";
 import type {
   PgCodec,
@@ -54,6 +53,7 @@ import type { PgCursorDetails } from "./pgCursor.ts";
 import { PgCursorStep } from "./pgCursor.ts";
 import { getFragmentAndCodecFromOrder } from "./pgSelect.ts";
 import type { PgSelectSingleStep } from "./pgSelectSingle.ts";
+import { pgStepBatchExecutor, pgStepBatchOptions } from "./pgStepBatch.ts";
 import type {
   MutablePgStmtCommonQueryInfo,
   PgStmtCommonQueryInfo,
@@ -150,7 +150,7 @@ export interface PgUnionAllStepConfig<
   TTypeNames extends string,
 > {
   resourceByTypeName: {
-    [typeName in TTypeNames]: PgResource<any, any, any, any, any>;
+    [typeName in TTypeNames]: PgResource<any, any, any, any, any, any, any>;
   };
   attributes?: PgUnionAllStepConfigAttributes<TAttributes>;
   members?: PgUnionAllStepMember<TTypeNames>[];
@@ -165,6 +165,8 @@ export interface PgUnionAllStepConfig<
 
   /** @internal */
   _internalCloneSymbol?: symbol | string;
+  /** @internal */
+  _internalCloneExecutionAffinity?: symbol;
   /** @internal */
   _internalCloneAlias?: SQL;
 }
@@ -318,7 +320,7 @@ export class PgUnionAllSingleStep extends Step {
 function toSpecifier([__typename, pkValue, resourceByTypeName]: readonly [
   string,
   string,
-  Record<string, PgResource<any, any, any, any, any>>,
+  Record<string, PgResource<any, any, any, any, any, any, any>>,
 ]) {
   const resource = resourceByTypeName[__typename];
   if (!resource) return null;
@@ -489,6 +491,11 @@ export class PgUnionAllStep<
   private connectionDepId: number | null = null;
 
   public readonly mode: PgUnionAllMode;
+  /**
+   * Used to indicate that clones and related queries should execute via the
+   * same connection to encourage data consistency.
+   */
+  private executionAffinity: symbol | undefined;
 
   protected locker: PgLocker<this> = new PgLocker(this);
 
@@ -508,6 +515,9 @@ export class PgUnionAllStep<
     TAttributes extends string = string,
     TTypeNames extends string = string,
   >(cloneFrom: PgUnionAllStep<TAttributes, TTypeNames>, mode = cloneFrom.mode) {
+    // Associate cloned steps to the same connection
+    cloneFrom.executionAffinity ??= Symbol(cloneFrom.spec.name);
+
     const cloneFromMatchingMode = cloneFrom?.mode === mode ? cloneFrom : null;
     const $clone = new PgUnionAllStep({
       ...cloneFrom.spec,
@@ -517,6 +527,7 @@ export class PgUnionAllStep<
 
       _internalCloneSymbol: cloneFrom.symbol,
       _internalCloneAlias: cloneFrom.alias,
+      _internalCloneExecutionAffinity: cloneFrom.executionAffinity,
     });
 
     if ($clone.dependencyCount !== 0) {
@@ -569,6 +580,7 @@ export class PgUnionAllStep<
 
   constructor(spec: PgUnionAllStepConfig<TAttributes, TTypeNames>) {
     super();
+    this.metaKey = PgExecutor.metaKey;
     {
       this.mode = spec.mode ?? "normal";
 
@@ -578,6 +590,7 @@ export class PgUnionAllStep<
         );
       }
       this.spec = spec;
+      this.executionAffinity = spec._internalCloneExecutionAffinity;
       // If the user doesn't specify members, we'll just build membership based
       // on the provided resources.
       const members =
@@ -586,7 +599,7 @@ export class PgUnionAllStep<
           Object.entries(spec.resourceByTypeName) as Array<
             [
               typeName: TTypeNames,
-              resource: PgResource<any, any, any, any, any>,
+              resource: PgResource<any, any, any, any, any, any, any>,
             ]
           >
         ).map(
@@ -965,7 +978,7 @@ on (${sql.indent(
     const {
       indexMap,
       values,
-      extra: { eventEmitter },
+      extra: { eventEmitter, meta: store },
     } = executionDetails;
     const { fetchOneExtra } = this;
     const {
@@ -1017,43 +1030,44 @@ on (${sql.indent(
       throw new Error("We have no context dependency?");
     }
 
-    const specs = indexMap<PgExecutorInput<any>>((i) => {
-      return {
-        // The context is how we'd handle different connections with different claims
-        context,
-        queryValues:
-          identifierIndex != null
-            ? queryValues.map(({ dependencyIndex, codec, alreadyEncoded }) => {
-                const val = values[dependencyIndex].at(i);
-                return val == null
-                  ? null
-                  : alreadyEncoded
-                    ? val
-                    : codec.toPg(val);
-              })
-            : EMPTY_ARRAY,
-      };
-    });
-    const executeMethod =
-      this.operationPlan.operation.operation === "query"
-        ? "executeWithCache"
-        : "executeWithoutCache";
-    const executionResult = await this.executor[executeMethod](specs, {
+    const keysets = indexMap((i) =>
+      identifierIndex !== null
+        ? queryValues.map(({ dependencyIndex, codec, alreadyEncoded }) => {
+            const val = values[dependencyIndex].at(i);
+            return val == null ? null : alreadyEncoded ? val : codec.toPg(val);
+          })
+        : EMPTY_ARRAY,
+    );
+    const common = {
+      store,
       text,
       rawSqlValues,
       identifierIndex,
       name,
+      affinity: this.executionAffinity,
       eventEmitter,
-      useTransaction: false,
-    });
+      useTransaction: this.hasSideEffects,
+    };
+    const executionResult = this.hasSideEffects
+      ? await this.executor.executeWithoutCache(
+          keysets.map((queryValues) => ({ context, queryValues })),
+          common,
+        )
+      : {
+          values: await executionDetails.batch(
+            pgStepBatchExecutor,
+            keysets,
+            pgStepBatchOptions(this.executor, context, common),
+          ),
+        };
     // debugExecute("%s; result: %c", this, executionResult);
 
     return executionResult.values.map((allVals) => {
-      if (isPromiseLike(allVals)) {
+      if (allVals == null) {
+        return NO_ROWS;
+      } else if (!Array.isArray(allVals)) {
         // Must be an error!
         return allVals;
-      } else if (allVals == null) {
-        return NO_ROWS;
       }
       const limit = first ?? last;
       const firstAndLast = first != null && last != null && last < first;
@@ -1349,27 +1363,33 @@ function buildTheQuery<
     };
   }
 
-  for (const orderSpec of info.orderSpecs) {
+  for (const { attribute, direction } of info.orderSpecs) {
     if (!info.attributes) {
       throw new Error(`Cannot order without attributes`);
     }
+    const { codec, notNull } = info.attributes[attribute];
+    const nullable = !notNull && !codec.notNull;
     for (const digest of info.memberDigests) {
       const { alias: tableAlias } = digest;
       const ident = sql`${tableAlias}.${digestSpecificExpressionFromAttributeName(
         digest,
-        orderSpec.attribute,
+        attribute,
       )}`;
       digest.orders.push({
         fragment: ident,
-        direction: orderSpec.direction,
-        codec: info.attributes[orderSpec.attribute].codec,
+        direction,
+        codec,
+        nullable:
+          nullable &&
+          !digest.finalResource.codec.attributes?.[attribute]?.notNull,
       });
     }
-    const selectedIndex = selectAttribute(orderSpec.attribute);
+    const selectedIndex = selectAttribute(attribute);
     info.orders.push({
       fragment: sql.identifier(String(selectedIndex)),
-      direction: orderSpec.direction,
-      codec: info.attributes[orderSpec.attribute].codec,
+      direction,
+      codec,
+      nullable,
     });
     if (info.cursorIndicies != null) {
       info.cursorIndicies.push({
@@ -1768,20 +1788,23 @@ ${unionHaving}\
        * clause.
        */
       const text = `\
+with ${identifiersAliasText} as materialized (
+  select ids.ordinality - 1 as idx${
+    queryValues.length > 0
+      ? `, ${queryValues
+          .map(({ codec }, idx) => {
+            return `(ids.value->>${idx})::${
+              sql.compile(codec.sqlType).text
+            } as "id${idx}"`;
+          })
+          .join(", ")}`
+      : ""
+  } from json_array_elements($${
+    rawSqlValues.length + 1
+  }::json) with ordinality as ids
+)
 select ${wrapperAliasText}.*
-from (select ids.ordinality - 1 as idx${
-        queryValues.length > 0
-          ? `, ${queryValues
-              .map(({ codec }, idx) => {
-                return `(ids.value->>${idx})::${
-                  sql.compile(codec.sqlType).text
-                } as "id${idx}"`;
-              })
-              .join(", ")}`
-          : ""
-      } from json_array_elements($${
-        rawSqlValues.length + 1
-      }::json) with ordinality as ids) as ${identifiersAliasText},
+from ${identifiersAliasText},
 ${lateralText};`;
 
       return {
@@ -1882,8 +1905,9 @@ function applyConditionFromCursor<
         order,
         memberCodecs,
       );
+      const value = parsedCursor[i + 1];
       identifierPlaceholders[i] = sql`${sql.value(
-        codec.toPg(parsedCursor[i + 1]),
+        value == null ? null : codec.toPg(value),
       )}::${codec.sqlType}`;
     } else {
       // No implementations?!
@@ -1938,7 +1962,8 @@ function applyConditionFromCursor<
             frag,
             identifierPlaceholders[i],
             order.direction,
-            isNullable,
+            // The cursor can come from a different member whose column allows nulls.
+            isNullable || parsedCursor[i + 1] == null,
             order.nulls,
           ];
         }
@@ -1946,6 +1971,9 @@ function applyConditionFromCursor<
 
       // For the truth-table of this code, have a look at this spreadsheet:
       // https://docs.google.com/spreadsheets/d/1m5H-4IRAjhx_Z8v7nd2wMTbmx1dOBof9IroW3WUYE7s/edit?usp=sharing
+      //
+      // Note: A = cursor value, B = table value
+      // i.e. A = sqlValue, B = fragment
 
       const gt =
         (direction === "ASC" && beforeOrAfter === "after") ||
@@ -1969,8 +1997,8 @@ function applyConditionFromCursor<
           (nullsFirst && beforeOrAfter === "after") ||
           (!nullsFirst && beforeOrAfter === "before");
         const oneIsNull = useAIsNullAndBIsNotNull
-          ? sql`${orderFragment} is null and ${sqlValue} is not null`
-          : sql`${orderFragment} is not null and ${sqlValue} is null`;
+          ? sql`${sqlValue} is null and ${orderFragment} is not null`
+          : sql`${sqlValue} is not null and ${orderFragment} is null`;
         fragment = sql`((${fragment}) or (${oneIsNull}))`;
       }
 

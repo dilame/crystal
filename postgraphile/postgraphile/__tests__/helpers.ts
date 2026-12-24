@@ -5,6 +5,9 @@ Error.stackTraceLimit = Infinity;
 if (process.env.DEBUG) {
   // When debug is set, outputting the console logs makes the tests slow.
   jest.setTimeout(60000);
+} else {
+  // Tests that export schema and re-import it need a little longer
+  jest.setTimeout(10000);
 }
 
 import "graphile-config";
@@ -13,12 +16,14 @@ import "graphile-build-pg";
 import type { PgClientQuery } from "@dataplan/pg";
 import { PgSubscriber } from "@dataplan/pg/adaptors/pg";
 import * as adaptor from "@dataplan/pg/adaptors/pg";
+import { withTestDbPgClientTransaction } from "@localrepo/test-helpers";
 import { promises as fsp } from "fs";
 import { mkdir, mkdtemp, rmdir, unlink } from "fs/promises";
 import {
   execute as grafastExecute,
   hookArgs,
   noop,
+  prepare as grafastPrepare,
   subscribe as grafastSubscribe,
 } from "grafast";
 import type {
@@ -47,17 +52,13 @@ import type { JwtPayload } from "jsonwebtoken";
 import * as jsonwebtoken from "jsonwebtoken";
 import { decode } from "jsonwebtoken";
 import { dirname, relative, resolve } from "path";
-import type { PoolClient } from "pg";
-import { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 
-import {
-  createTestDatabase,
-  dropTestDatabase,
-  withTestWithPgClient,
-} from "../../../grafast/dataplan-pg/__tests__/sharedHelpers.ts";
-import { makeSchema } from "../src/index.ts";
-import AmberPreset from "../src/presets/amber.ts";
-import { makeV4Preset } from "../src/presets/v4.ts";
+import { withTestWithPgClient } from "../../../grafast/dataplan-pg/__tests__/sharedHelpers.ts";
+import { makeSchema } from "../dist/index.js";
+import AmberPreset from "../dist/presets/amber.js";
+import { makeV4Preset } from "../dist/presets/v4.js";
+import { useTestDatabase } from "./database.ts";
 
 export const SwallowAllErrorsPlugin: GraphileConfig.Plugin = {
   name: "SwallowAllErrorsPlugin",
@@ -69,6 +70,11 @@ export const SwallowAllErrorsPlugin: GraphileConfig.Plugin = {
       },
     },
   },
+};
+
+// Opt the integration fixtures into multipass independently of the production default.
+export const MultipassIntrospectionPreset: GraphileConfig.Preset = {
+  gather: { pgMultipassIntrospection: true },
 };
 
 /**
@@ -154,39 +160,12 @@ const pathCompare = (
   return path1.length - path2.length;
 };
 
-/** Postgres pool */
-let pgPool: Pool | null = null;
-let connectionString = "";
-let databaseName = "";
-
-beforeAll(async () => {
-  ({ connectionString, databaseName } = await createTestDatabase());
-  pgPool = new Pool({
-    connectionString,
-  });
-  pgPool.on("connect", (client) => {
-    client.on("error", () => {});
-    client.query(`set TimeZone to '+04:00'`).catch(() => {});
-  });
-  pgPool.on("error", (e) => {
-    console.error("Pool error:", e);
-  });
-}, 30000);
-
-afterAll(async () => {
-  await pgPool!.end();
-  await dropTestDatabase(databaseName);
-  const p = pgPool as any;
-  if (p._clients.length > 0) {
-    console.warn(`Warning: ${p._clients.length} clients are still in the pool`);
-  }
-  pgPool = null;
-}, 30000);
+const getTestDb = useTestDatabase();
 
 export async function withPoolClient<T>(
   callback: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
-  const poolClient = await pgPool!.connect();
+  const poolClient = await getTestDb().pgPool.connect();
   try {
     return await callback(poolClient);
   } finally {
@@ -197,14 +176,7 @@ export async function withPoolClient<T>(
 export async function withPoolClientTransaction<T>(
   callback: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
-  return withPoolClient(async (poolClient) => {
-    await poolClient.query("begin;");
-    try {
-      return await callback(poolClient);
-    } finally {
-      await poolClient.query("rollback");
-    }
-  });
+  return withTestDbPgClientTransaction(getTestDb(), callback);
 }
 
 // Has to be within `postgraphile` folder otherwise imports won't work
@@ -264,9 +236,15 @@ export async function runTestQuery(
     cleanupSql?: string;
     extends?: string | string[];
     pgIdentifiers?: "qualified" | "unqualified";
+    pgSettings?: Record<string, string | number | boolean | null | undefined>;
     search_path?: string;
     muteWarnings?: boolean;
     dontLogErrors?: boolean;
+    /**
+     * The expected total number of variable, context and root value
+     * constraints on the operation plan. Defaults to zero.
+     */
+    expectedPlanConstraints?: number;
   },
   options: {
     callback?: (
@@ -293,11 +271,13 @@ export async function runTestQuery(
     setupSql,
     cleanupSql,
     pgIdentifiers,
+    pgSettings,
     search_path,
     muteWarnings = true,
     dontLogErrors = false,
   } = config;
   const { path } = options;
+  const { connectionString, pgPool } = getTestDb();
 
   const queries: PgClientQuery[] = [];
   const schemas = Array.isArray(config.schema)
@@ -330,7 +310,7 @@ export async function runTestQuery(
   );
 
   const preset: GraphileConfig.Preset = {
-    extends: [AmberPreset, ...presets],
+    extends: [AmberPreset, MultipassIntrospectionPreset, ...presets],
     plugins: [
       StreamDeferPlugin,
       ...(muteWarnings ? [SwallowAllErrorsPlugin] : []),
@@ -347,8 +327,9 @@ export async function runTestQuery(
                 role: "postgraphile_test_authenticator",
               }
             : null,
-        pgSettings:
-          config.ignoreRBAC === false
+        pgSettings: pgSettings
+          ? () => pgSettings as Record<string, string | undefined>
+          : config.ignoreRBAC === false
             ? () => ({
                 role: "postgraphile_test_visitor",
                 "jwt.claims.user_id": "3",
@@ -386,10 +367,6 @@ export async function runTestQuery(
     path.includes("/relay")
   ) {
     applyV4Stuff(preset, config);
-  }
-
-  if (!pgPool) {
-    throw new Error("No pool!");
   }
 
   // Load test data
@@ -452,6 +429,30 @@ export async function runTestQuery(
             );
           }
 
+          const planResult = grafastPrepare(args);
+          if (planResult.errors) {
+            throw planResult.errors[0];
+          }
+          const { operationPlan } = planResult;
+          const {
+            variableValuesConstraints,
+            contextConstraints,
+            rootValueConstraints,
+          } = operationPlan;
+          const actualPlanConstraints =
+            variableValuesConstraints.length +
+            contextConstraints.length +
+            rootValueConstraints.length;
+          const expectedPlanConstraints = config.expectedPlanConstraints ?? 0;
+          if (actualPlanConstraints !== expectedPlanConstraints) {
+            throw new Error(
+              `Expected operation plan to have ${expectedPlanConstraints} constraints; found ${actualPlanConstraints} (variable values: ${variableValuesConstraints.length}, context: ${contextConstraints.length}, root value: ${rootValueConstraints.length}). Override this with '#> expectedPlanConstraints: ${actualPlanConstraints}' in the test header if these constraints are expected.`,
+            );
+          }
+          expect(operationPlan.hasNoConstraints).toBe(
+            expectedPlanConstraints === 0,
+          );
+
           const execute =
             (options.prepare ?? true)
               ? grafastExecute
@@ -465,6 +466,29 @@ export async function runTestQuery(
             operationType === "subscription"
               ? await subscribe(args, resolvedPreset)
               : await execute(args, resolvedPreset);
+
+          const runCallback = async (
+            payloads: Omit<AsyncExecutionResult, "hasNext">[],
+          ) => {
+            if (!options.callback) {
+              return;
+            }
+            if (!config.directPg) {
+              throw new Error("Can only use callback in directPg mode");
+            }
+            const poolClient = await pgPool.connect();
+            try {
+              await options.callback(poolClient, payloads);
+            } catch (e) {
+              console.error(
+                "Detected error during test callback; here's the payloads we have thus far:",
+              );
+              console.error(payloads);
+              throw e;
+            } finally {
+              poolClient.release();
+            }
+          };
 
           if (isAsyncIterable(result)) {
             let errors: GraphQLError[] | undefined = undefined;
@@ -490,23 +514,7 @@ export async function runTestQuery(
             })();
 
             // In parallel to collecting the payloads, run the callback
-            if (options.callback) {
-              if (!config.directPg) {
-                throw new Error("Can only use callback in directPg mode");
-              }
-              const poolClient = await pgPool!.connect();
-              try {
-                await options.callback(poolClient, originalPayloads);
-              } catch (e) {
-                console.error(
-                  "Detected error during test callback; here's the payloads we have thus far:",
-                );
-                console.error(originalPayloads);
-                throw e;
-              } finally {
-                poolClient.release();
-              }
-            }
+            await runCallback(originalPayloads);
 
             if (operationType === "subscription") {
               const iterator = result[Symbol.asyncIterator]();
@@ -524,7 +532,6 @@ export async function runTestQuery(
               payload2: ExecutionPatchResult,
             ): number => {
               const ONE_AFTER_TWO = 1;
-              const ONE_BEFORE_TWO = -1;
               if (!payload1.path) {
                 return 0;
               }
@@ -595,12 +602,10 @@ export async function runTestQuery(
             if (errors && !dontLogErrors) {
               console.error(result.errors?.[0].originalError || errors[0]);
             }
-            if (options.callback) {
-              throw new Error(
-                "Callback is only appropriate when operation returns an async iterable" +
-                  String(errors ? errors[0].originalError || errors[0] : ""),
-              );
-            }
+            // Ordinary operations have finished before their result is returned,
+            // so scripts run after the mutation transaction has committed or
+            // rolled back.
+            await runCallback([result]);
             return { data, errors, queries, extensions };
           }
         } finally {
@@ -708,7 +713,7 @@ function makeResultSnapshotSafe(
       ? replacements.uuid.get(data)
       : replacements.uuidCounter++;
     if (!replacements.uuid.has(data)) {
-      replacements.uuid.set(data, uuidNumber);
+      replacements.uuid.set(data, uuidNumber!);
     }
     return `<UUID ${uuidNumber}>`;
   } else {
@@ -804,7 +809,7 @@ export const assertSnapshotsMatch = async (
     const processedErrors = errors
       ? makeResultSnapshotSafe(errors, replacements).sort(
           (e1: GraphQLError, e2: GraphQLError) => {
-            return pathCompare(e1.path, e2.path);
+            return pathCompare(e1.path!, e2.path!);
           },
         )
       : null;
@@ -825,7 +830,7 @@ export const assertSnapshotsMatch = async (
     await snapshot(formattedQueries, sqlFileName);
   } else if (only === "mermaid") {
     const planOp = extensions?.explain?.operations?.find(
-      (op) => op.type === "plan",
+      (op: any) => op.type === "plan",
     );
 
     const graphString = planOp ? planToMermaid(planOp.plan) : undefined;

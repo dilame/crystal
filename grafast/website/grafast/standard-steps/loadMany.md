@@ -285,11 +285,11 @@ function loadMany(
 Rather than calling `loadMany(list([$a, $b]), loader)`, it's better to remove
 the `list()` wrapper and pass the [multistep](./multistep.md) tuple directly:
 `loadMany([$a, $b], loader)`. This multistep form is more ergonomic and concise,
-but more importantly the runtime lookup values are deduplicated using exact
-equality; loadMany's multistep support makes sure to return the same tuple for
-the same list of runtime values, enabling more thorough deduplication and less
-work for your business logic. The same goes for objects: prefer
-`{ a: $a, b: $b }` over `object({ a: $a, b: $b })`.
+and it compares tuple elements as `Map` keys would when batching and caching
+lookups. Passing an existing step compares its whole value as a single `Map`
+key. The same goes for objects: prefer
+`{ a: $a, b: $b }` over `object({ a: $a, b: $b })`: object shorthand compares
+property names and their values shallowly.
 
 :::
 
@@ -435,8 +435,8 @@ const loader = {
       // info.attributes: readonly array of accessed keys (keyof TItem)
       attributes,
 
-      // info.params: Partial<TParams> including any `.setParam(...)` and
-      // pagination params.
+      // info.params: Readonly<Partial<TParams>> including any `.setParam(...)`
+      // and pagination params.
       params: { reverse, limit, offset, after },
 
       // info.shared: shared value(s) yielded by `loader.shared`
@@ -465,7 +465,7 @@ type LoadManyCallback<TLookup> = (
 interface LoadManyInfo {
   shared: UnwrapMultistep<TShared>;
   attributes: ReadonlyArray<keyof TItem>;
-  params: Partial<TParams>;
+  params: Readonly<Partial<TParams>>;
 }
 ```
 
@@ -487,6 +487,9 @@ The `info` argument contains additional metadata about the request:
 - `shared`: the value yielded by `loader.shared` (typically API/DB clients,
   current user/session details, etc) - only populated if specified by loader
   object
+
+Treat `attributes` and `params` as read-only. They can be shared across
+executions, so make a copy if you need to modify them.
 
 ## Pagination interop with `connection()`
 
